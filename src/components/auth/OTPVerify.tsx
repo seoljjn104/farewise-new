@@ -25,8 +25,9 @@ export function OTPVerify(props: {
   onVerified: (code: string) => void;
   onBackToLogin: () => void;
   loading?: boolean;
+  purpose?: "signup" | "email";
 }) {
-  const { email, onVerified, onBackToLogin, loading = false } = props;
+  const { email, onVerified, onBackToLogin, loading = false, purpose = "email" } = props;
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState(email);
@@ -106,10 +107,10 @@ export function OTPVerify(props: {
         return;
       }
       try {
-        // Verify the email OTP with Supabase. This completes the forgot-password
-        // / passwordless sign-in flow, then restores the session.
+        // Verify the email OTP with Supabase. "signup" confirms a new account;
+        // "email" completes the signInWithOtp (forgot-password / magic-code) flow.
         const { error } = await supabase.auth.verifyOtp({
-          type: "email",
+          type: purpose,
           email: sentTo,
           token: code,
         });
@@ -156,7 +157,7 @@ export function OTPVerify(props: {
           {/* Labeled field group */}
           <div className="otp-field-group">
             <label className="otp-field-label" htmlFor="otp-code">Enter verification code</label>
-            <form className="otp-inputs" onSubmit={handleSubmit} aria-describedby="otp-helper">
+            <form id="otp-form" className="otp-inputs" onSubmit={handleSubmit} aria-describedby="otp-helper">
               {[...Array(CODE_LENGTH)].map((_, i) => (
                 <input
                   key={i}
@@ -180,7 +181,7 @@ export function OTPVerify(props: {
             <p id="otp-helper" className="otp-helper">
               {error ? <span className="otp-helper--error">{error}</span> : helperText}
             </p>
-            <button type="submit" className="otp-verify-btn" disabled={loading || code.length !== CODE_LENGTH}>
+            <button type="submit" form="otp-form" className="otp-verify-btn" disabled={loading || code.length !== CODE_LENGTH}>
               <span className="otp-btn-icon" aria-hidden="true">✓</span>
               <span className="otp-btn-label">Verify</span>
             </button>

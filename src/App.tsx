@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeFare, DEFAULT_TARIFFS, formatPeso, round2 } from "./lib/fare";
 import { reverseGeocode, routeOsrm, searchPlaces } from "./lib/geo";
-import { supabase } from "./lib/supabase";
+import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import type { AppState, Budget, FareBreakdown, LatLng, PassengerType, Place, SavedPlace, Tariff, Trip, User, VehicleType } from "./lib/types";
 import { Sidebar, type NavId } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
@@ -109,6 +109,7 @@ export default function App() {
   const [authUserId, setAuthUserId] = useState<string | null>(null);
   const [authPage, setAuthPage] = useState<"login" | "forgot" | "otp" | null>(null);
   const [otpEmail, setOtpEmail] = useState("");
+  const [otpPurpose, setOtpPurpose] = useState<"signup" | "email">("email");
   const [authMode, setAuthMode] = useState<"login" | "signup" | "forgot">("login");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -158,16 +159,21 @@ export default function App() {
 
   // --- Auth session ---
   useEffect(() => {
+    if (!isSupabaseConfigured) return;
     let mounted = true;
     (async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (mounted) {
-        const u = session?.user;
-        setUser(u ? { name: u.user_metadata?.name || u.email?.split("@")[0] || "Commuter", email: u.email ?? "" } : null);
-        setAuthUserId(u?.id ?? null);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (mounted) {
+          const u = session?.user;
+          setUser(u ? { name: u.user_metadata?.name || u.email?.split("@")[0] || "Commuter", email: u.email ?? "" } : null);
+          setAuthUserId(u?.id ?? null);
+        }
+      } catch (err) {
+        console.warn("Supabase session check failed", err);
       }
     })();
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
       const u = session?.user;
       setUser(u ? { name: u.user_metadata?.name || u.email?.split("@")[0] || "Commuter", email: u.email ?? "" } : null);
@@ -345,6 +351,10 @@ export default function App() {
   function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setAuthNotice("");
+    if (!isSupabaseConfigured) {
+      setAuthNotice("Auth is not configured in this demo build (missing Supabase env vars). Fare check and budget tools still work without login.");
+      return;
+    }
     if (authMode === "forgot") {
       if (!authEmail.trim()) { setAuthNotice("Email is required."); return; }
       setAuthPage("forgot");
@@ -356,13 +366,17 @@ export default function App() {
     if (authMode === "signup") {
       void supabase.auth.signUp({ email: authEmail.trim(), password: authPassword.trim() }).then(({ data, error }) => {
         if (error) { setAuthNotice(error.message); return; }
+        // If email confirmation is required, send the user to OTP verification.
         if (data.user && !data.user.confirmed_at) {
-          setAuthNotice("Account created. Confirm your email, then sign in.");
-          setAuthMode("login");
-        } else {
-          setAuthNotice("Account created. You're signed in.");
+          setOtpEmail(authEmail.trim());
+          setOtpPurpose("signup");
+          setAuthPage("otp");
           setShowAuth(false);
+          setAuthNotice("");
+          return;
         }
+        setAuthNotice("Account created. You're signed in.");
+        setShowAuth(false);
       });
       return;
     }
@@ -471,13 +485,14 @@ export default function App() {
       {authPage === "otp" && (
         <OTPVerify
           email={otpEmail}
+          purpose={otpPurpose}
           onVerified={handleOtpVerified}
           onBackToLogin={() => { setAuthPage(null); setShowAuth(true); setAuthMode("login"); }}
         />
       )}
       {authPage === "forgot" && (
         <ForgotPassword
-          onOtpSent={(email) => { setOtpEmail(email); setAuthPage("otp"); }}
+          onOtpSent={(email) => { setOtpEmail(email); setOtpPurpose("email"); setAuthPage("otp"); }}
           onBackToLogin={() => { setAuthPage(null); setShowAuth(true); setAuthMode("login"); }}
         />
       )}
@@ -494,7 +509,7 @@ export default function App() {
             onOpenBudget={() => navigateTo("budget-planner")}
             onLogin={() => { setAuthMode("login"); setAuthNotice(""); setShowAuth(true); }}
             onLogout={async () => {
-              await supabase.auth.signOut();
+              if (isSupabaseConfigured) await supabase.auth.signOut();
               setUser(null);
               setTrips([]);
               setBudget({ period: "daily", amount: 150 });

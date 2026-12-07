@@ -679,8 +679,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px
   .fare-banner-metric-label { font-size:10px; }
   .fare-banner-metric-value { font-size:14px; }
   .fare-banner-discount { min-height:36px; padding:6px 10px; font-size:11px; }
-}
-/* banner mobile compact */
+  /* banner mobile compact */
   .ride-details-grid { grid-template-columns: 1fr; }
   .passenger-row { display:grid; grid-template-columns:1fr 1fr; }
   .passenger-chip { width:100%; }
