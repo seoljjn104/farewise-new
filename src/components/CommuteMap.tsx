@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+﻿import { useEffect } from "react";
 import { MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from "react-leaflet";
 import L from "leaflet";
 import type { LatLng, Place } from "../lib/types";
@@ -9,21 +9,20 @@ function makeIcon(color: string, label: string) {
   return L.divIcon({
     className: "",
     html: `<div style="display:flex;align-items:center;gap:6px;transform:translate(-12px,-12px)">
-      <div style="width:28px;height:28px;border-radius:999px;background:${color};border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.28);display:grid;place-items:center;color:white;font:700 11px/1 'DM Sans',sans-serif">${label}</div>
+      <div style="width:28px;height:28px;border-radius:999px;background:${color};border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.28);display:grid;place-items:center;color:white;font:700 11px/1 'Outfit',sans-serif">${label}</div>
     </div>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
   });
 }
 const originIcon = makeIcon("#0f766e", "A");
-const destIcon = makeIcon("#ea580c", "B");
+const destIcon = makeIcon("#b86b2c", "B");
 
 function preserveAppScroll(fn: () => void) {
   const scroller = document.querySelector(".app-main") as HTMLElement | null;
   const top = scroller?.scrollTop ?? 0;
   const winY = window.scrollY;
   fn();
-  // Leaflet/browser may scroll the container into view on focus/click.
   const restore = () => {
     if (scroller) scroller.scrollTop = top;
     window.scrollTo(0, winY);
@@ -100,13 +99,11 @@ function FitBounds({ points }: { points: LatLng[] }) {
       const b = L.latLngBounds(points.map(p => [p.lat, p.lng] as [number, number]));
       map.fitBounds(b.pad(0.2), { animate: false });
     }
-    // prevent Leaflet focus/fitBounds from scrolling the page
     if (scroller) {
       scroller.scrollTop = top;
       requestAnimationFrame(() => { scroller.scrollTop = top; });
       setTimeout(() => { scroller.scrollTop = top; }, 0);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, key]);
   return null;
 }
@@ -147,14 +144,12 @@ export function CommuteMap(props: Props) {
           <ClickSetter onPick={props.onPick} />
           <PreserveMapScroll />
           <InvalidateSizeOnResize />
-          {/* dragend fires after the user finishes dragging (no per-frame lookups) */}
           {props.origin && <Marker position={[props.origin.lat, props.origin.lng]} icon={originIcon} draggable={true} eventHandlers={{ dragend: (e) => { const ll = e.target.getLatLng(); preserveAppScroll(() => props.onDragOrigin({ lat: ll.lat, lng: ll.lng })); } }} />}
           {props.dest && <Marker position={[props.dest.lat, props.dest.lng]} icon={destIcon} draggable={true} eventHandlers={{ dragend: (e) => { const ll = e.target.getLatLng(); preserveAppScroll(() => props.onDragDest({ lat: ll.lat, lng: ll.lng })); } }} />}
           {props.routeLine.length > 0 && <Polyline positions={props.routeLine.map(p => [p.lat, p.lng])} pathOptions={{ color: "#0f766e", weight: 5, opacity: 0.85 }} />}
           {points.length > 0 && <FitBounds points={points} />}
         </MapContainer>
 
-        {/* Persistent pin-mode indicator (always visible; prevents loss of feedback) */}
         <div className="map-mode-pill" aria-live="polite">
           <span className={"mini-dot " + (props.activePick === "origin" ? "a" : "b")} />
           {props.origin && props.dest ? "Pins placed · drag to adjust" : (props.activePick === "origin" ? "Setting Origin (A)" : "Setting Destination (B)")}
