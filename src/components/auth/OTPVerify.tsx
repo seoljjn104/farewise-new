@@ -31,6 +31,7 @@ export function OTPVerify(props: {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState(email);
+  const [resending, setResending] = useState(false);
   const inputs = useRef<Array<HTMLInputElement | null>>([]);
 
   const mask = (value: string) => value.replace(/\D/g, "").slice(0, CODE_LENGTH);
@@ -128,6 +129,21 @@ export function OTPVerify(props: {
     [code, sentTo, onVerified],
   );
 
+  const handleResend = useCallback(async () => {
+    setError("");
+    setResending(true);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({ email: sentTo });
+      if (error) throw error;
+      setResending(false);
+    } catch (err) {
+      setResending(false);
+      setError(
+        err instanceof Error ? err.message : "Could not resend code. Try again later.",
+      );
+    }
+  }, [sentTo]);
+
   const helperText = `A 6-digit code was sent to ${sentTo}. It expires in a few minutes.`;
 
   return (
@@ -182,9 +198,23 @@ export function OTPVerify(props: {
               {error ? <span className="otp-helper--error">{error}</span> : helperText}
             </p>
             <button type="submit" form="otp-form" className="otp-verify-btn" disabled={loading || code.length !== CODE_LENGTH}>
-              <span className="otp-btn-icon" aria-hidden="true">✓</span>
+              <span className="otp-btn-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
               <span className="otp-btn-label">Verify</span>
             </button>
+            {resending ? (
+              <p className="otp-helper otp-helper--muted" style={{ marginTop: 8 }}>Resending…</p>
+            ) : (
+              <button
+                type="button"
+                className="otp-resend-btn"
+                onClick={handleResend}
+                disabled={resending}
+              >
+                Didn't receive it? Resend code
+              </button>
+            )}
           </div>
 
           <p className="otp-back">

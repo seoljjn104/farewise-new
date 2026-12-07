@@ -139,7 +139,7 @@ export function CommuteMap(props: Props) {
       </div>
 
       <div className="map-canvas">
-        <MapContainer center={[CEBU_CENTER.lat, CEBU_CENTER.lng]} zoom={13} scrollWheelZoom={true} style={{ height: "100%", width: "100%" }}>
+        <MapContainer center={[CEBU_CENTER.lat, CEBU_CENTER.lng]} zoom={13} scrollWheelZoom={false} style={{ height: "100%", width: "100%" }}>
           <TileLayer
             attribution='&copy; OpenStreetMap contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

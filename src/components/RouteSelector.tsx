@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TransitRoute } from "../lib/routes";
 
 type Props = {
@@ -23,6 +23,8 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
   const [area, setArea] = useState("all");
   const listRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
+  const scrollTopRef = useRef(0);
+  const rafRef = useRef(0);
   const [viewportH, setViewportH] = useState(320);
 
   const filtered = useMemo(() => {
@@ -37,6 +39,25 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
   }, [routes, q, area]);
 
   useEffect(() => { setScrollTop(0); listRef.current?.scrollTo({ top: 0 }); }, [q, area]);
+
+  // Throttle scroll position updates via requestAnimationFrame so scrolling a long
+  // route list doesn't re-render the virtualized window on every pixel.
+  const scheduleScrollUpdate = useCallback(() => {
+    cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      const el = listRef.current;
+      if (!el) return;
+      const next = el.scrollTop;
+      if (next !== scrollTopRef.current) {
+        scrollTopRef.current = next;
+        setScrollTop(next);
+      }
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => cancelAnimationFrame(rafRef.current);
+  }, []);
 
   useEffect(() => {
     const el = listRef.current;
@@ -82,7 +103,7 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
       <div
         className="route-list route-list-virtual"
         ref={listRef}
-        onScroll={(e) => setScrollTop((e.target as HTMLDivElement).scrollTop)}
+        onScroll={() => scheduleScrollUpdate()}
         role="listbox"
         aria-label="Routes"
       >

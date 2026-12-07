@@ -51,8 +51,8 @@ export function TopBar(props: {
         </div>
 
         {props.user ? (
-          <button className="navbar-avatar" aria-label={`Signed in as ${props.user.name}. Sign out`} title={`${props.user.name} (click to sign out)`} onClick={() => { if (window.confirm("Sign out of this FareWise profile?")) props.onLogout(); }}>
-            {props.user.name.slice(0, 1).toUpperCase()}
+          <button className="navbar-avatar" aria-label={`Signed in as ${props.user.name || props.user.email}. Sign out`} title={`${props.user.name || props.user.email} (click to sign out)`} onClick={() => { if (window.confirm("Sign out of this FareWise profile?")) props.onLogout(); }}>
+            {(props.user.name || props.user.email?.split("@")[0] || "?").slice(0, 1).toUpperCase()}
           </button>
         ) : (
           <button className="navbar-login-btn" onClick={props.onLogin}>Log in</button>

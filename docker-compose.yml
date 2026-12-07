@@ -3,7 +3,7 @@ services:
     build:
       context: .
       args:
-        VITE_ADMIN_PASS: admin123
+        VITE_ADMIN_PASS: ${VITE_ADMIN_PASS}
     ports:
       - "4173:80"
     restart: unless-stopped

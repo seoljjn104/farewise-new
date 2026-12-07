@@ -107,7 +107,7 @@ export default function AdminApp() {
             <div className="card-head">
               <div>
                 <h2>Fare matrices</h2>
-                <p>Changes are saved through Supabase with row-level security.</p>
+                <p>Changes are saved locally in this browser for demo/review. Connect a Supabase tariffs table to persist shared production values.</p>
               </div>
               <div className="top-actions">
                 {savedMsg && <span className="pill" style={{ background: "#f2f8f6" }}>{savedMsg}</span>}
