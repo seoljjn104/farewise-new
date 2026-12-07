@@ -11,7 +11,7 @@ type Props = {
   onDropOffChange: (stop: string) => void;
 };
 
-const ROW_H = 76; // approx row height for virtualization
+const ROW_H = 96; // approx row height for virtualization
 const OVERSCAN = 4;
 
 /**
@@ -129,7 +129,7 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
                     </div>
                     <span className="route-area">{r.area}</span>
                   </div>
-                  <div className="route-stops">{r.keyStops.join(" → ")}</div>
+                  <div className="route-stops"><span className="route-stops-label">Stops</span>{r.keyStops.join(" → ")}</div>
                 </button>
               );
             })}
