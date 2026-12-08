@@ -1,8 +1,5 @@
 ﻿import { createClient } from "@supabase/supabase-js";
-
-function normalizeEmail(email) {
-  return String(email || "").trim().toLowerCase();
-}
+import { normalizeEmail, verifyProof } from "./_otp.js";
 
 function getAdmin() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
@@ -15,30 +12,15 @@ function getAdmin() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-async function verifyOtpWithService(email, otp) {
-  const res = await fetch("https://otp-service-beta.vercel.app/api/otp/verify", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, otp }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const err = new Error(data?.message || data?.error || "Invalid or expired OTP code.");
-    err.statusCode = 400;
-    throw err;
-  }
-  return data;
-}
-
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   try {
-    const { email, password, otp } = req.body || {};
+    const { email, password, proof } = req.body || {};
     const normalized = normalizeEmail(email);
-    if (!normalized || !password || !otp) return res.status(400).json({ error: "Missing reset data." });
+    if (!normalized || !password || !proof) return res.status(400).json({ error: "Missing reset data." });
     if (String(password).length < 8) return res.status(400).json({ error: "Password must be at least 8 characters." });
-
-    await verifyOtpWithService(normalized, String(otp).trim());
+    const payload = verifyProof(proof, normalized, "reset");
+    if (!payload) return res.status(400).json({ error: "Reset verification expired or invalid. Please try again." });
 
     const admin = getAdmin();
     const { data: list, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });

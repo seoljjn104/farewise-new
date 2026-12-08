@@ -125,7 +125,8 @@ export default function App() {
   const [authPage, setAuthPage] = useState<"login" | "forgot" | "otp" | "reset-password" | null>(null);
   const [otpEmail, setOtpEmail] = useState("");
   const [otpPurpose, setOtpPurpose] = useState<OtpPurpose>("reset");
-  const [otpCode, setOtpCode] = useState("");
+  const [otpChallenge, setOtpChallenge] = useState("");
+  const [otpProof, setOtpProof] = useState("");
   const [pendingPasswordReset, setPendingPasswordReset] = useState(false);
   const [pendingSignup, setPendingSignup] = useState<{ firstName: string; middleName: string; lastName: string; email: string; password: string } | null>(null);
   const [authMode, setAuthMode] = useState<"login" | "signup" | "forgot">("login");
@@ -303,6 +304,7 @@ export default function App() {
       if (!authEmail.trim()) { setAuthNotice("Email is required."); return; }
       void sendOtp(authEmail.trim(), "reset").then((res) => {
         setOtpEmail(res.email);
+        setOtpChallenge(res.challenge);
         setOtpPurpose("reset");
         setPendingPasswordReset(true);
         setPendingSignup(null);
@@ -329,6 +331,7 @@ export default function App() {
       void sendOtp(pending.email, "signup").then((res) => {
         setPendingSignup(pending);
         setOtpEmail(res.email);
+        setOtpChallenge(res.challenge);
         setOtpPurpose("signup");
         setPendingPasswordReset(false);
         setShowAuth(false);
@@ -372,9 +375,9 @@ export default function App() {
 
 
   // --- OTP verification result ---
-  const handleOtpVerified = useCallback(async (code: string) => {
+  const handleOtpVerified = useCallback(async (proof: string) => {
     if (pendingPasswordReset) {
-      setOtpCode(code);
+      setOtpProof(proof);
       setAuthPage("reset-password");
       return;
     }
@@ -424,16 +427,17 @@ export default function App() {
         <OTPVerify
           email={otpEmail}
           purpose={otpPurpose}
-          onVerified={(code) => { void handleOtpVerified(code); }}
+          challenge={otpChallenge}
+          onVerified={(proof) => { void handleOtpVerified(proof); }}
           onBackToLogin={() => { setAuthPage(null); setPendingSignup(null); setPendingPasswordReset(false); resetAuthFields(); setShowAuth(true); setAuthMode("login"); }}
         />
       )}
       {authPage === "reset-password" && (
         <ResetPassword
           email={otpEmail}
-          otp={otpCode}
-          onDone={() => { setAuthPage(null); setPendingPasswordReset(false); setOtpCode(""); resetAuthFields(); setAuthNotice("Password updated. You're signed in."); setShowAuth(false); }}
-          onBackToLogin={() => { setAuthPage(null); setPendingPasswordReset(false); setOtpCode(""); resetAuthFields(); setShowAuth(true); setAuthMode("login"); }}
+          proof={otpProof}
+          onDone={() => { setAuthPage(null); setPendingPasswordReset(false); setOtpProof(""); resetAuthFields(); setAuthNotice("Password updated. You're signed in."); setShowAuth(false); }}
+          onBackToLogin={() => { setAuthPage(null); setPendingPasswordReset(false); setOtpProof(""); resetAuthFields(); setShowAuth(true); setAuthMode("login"); }}
         />
       )}
 

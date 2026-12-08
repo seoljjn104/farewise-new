@@ -6,11 +6,13 @@ const CODE_LENGTH = 6;
 export function OTPVerify(props: {
   email: string;
   purpose: OtpPurpose;
-  onVerified: (code: string) => void;
+  challenge: string;
+  onVerified: (proof: string) => void;
   onBackToLogin: () => void;
   loading?: boolean;
 }) {
-  const { email, purpose, onVerified, onBackToLogin, loading = false } = props;
+  const { email, purpose, challenge: initialChallenge, onVerified, onBackToLogin, loading = false } = props;
+  const [challenge, setChallenge] = useState(initialChallenge);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [resending, setResending] = useState(false);
@@ -57,8 +59,8 @@ export function OTPVerify(props: {
     setVerifying(true);
     setError("");
     try {
-      const res = await verifyOtpCode(email, purpose, code);
-      onVerified(res.code);
+      const res = await verifyOtpCode(email, purpose, code, challenge);
+      onVerified(res.proof);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid or expired code. Request a new one.");
       setCode("");
@@ -66,13 +68,14 @@ export function OTPVerify(props: {
     } finally {
       setVerifying(false);
     }
-  }, [code, email, purpose, onVerified]);
+  }, [code, email, purpose, challenge, onVerified]);
 
   const handleResend = useCallback(async () => {
     setError("");
     setResending(true);
     try {
-      await sendOtp(email, purpose);
+      const res = await sendOtp(email, purpose);
+      setChallenge(res.challenge);
       setCode("");
       inputs.current[0]?.focus();
     } catch (err) {

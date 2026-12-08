@@ -4,11 +4,11 @@ import { isSupabaseConfigured, supabase } from "../../lib/supabase";
 
 export function ResetPassword(props: {
   email: string;
-  otp: string;
+  proof: string;
   onDone: () => void;
   onBackToLogin: () => void;
 }) {
-  const { email, otp, onDone, onBackToLogin } = props;
+  const { email, proof, onDone, onBackToLogin } = props;
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -26,7 +26,7 @@ export function ResetPassword(props: {
     if (!agreed) { setError("Please agree to the Terms and Conditions to continue."); return; }
     setSaving(true);
     try {
-      await resetPasswordWithOtp(email, password.trim(), otp);
+      await resetPasswordWithOtp(email, password.trim(), proof);
       // Best-effort sign-in after reset so the user lands signed in.
       if (isSupabaseConfigured) {
         await supabase.auth.signInWithPassword({ email, password: password.trim() });
@@ -37,7 +37,7 @@ export function ResetPassword(props: {
     } finally {
       setSaving(false);
     }
-  }, [password, confirm, agreed, email, otp, onDone]);
+  }, [password, confirm, agreed, email, proof, onDone]);
 
   return (
     <section className="auth-page" aria-labelledby="reset-heading">
