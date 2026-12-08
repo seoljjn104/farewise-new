@@ -318,6 +318,45 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
             onDesktopToggle={() => setDesktopPanelOpen((v) => !v)}
             snap={sheetSnap}
             onSnapChange={setSheetSnap}
+            desktopCollapsedPreview={(
+              <div className="drawer-collapsed-card">
+                <div className="drawer-collapsed-fare">
+                  <div>
+                    <div className="drawer-collapsed-label">Estimated fare</div>
+                    <div className="drawer-collapsed-amount">{breakdown ? formatPeso(breakdown.total) : "PHP 0.00"}</div>
+                  </div>
+                  <div className="drawer-collapsed-meta">
+                    <span>{totalDistance > 0 ? `${totalDistance.toFixed(2)} km` : "No distance yet"}</span>
+                    <span>{passengerType === "regular" ? "Regular" : `${passengerLabel(passengerType)} (20% off)`}</span>
+                  </div>
+                </div>
+                <div className="drawer-collapsed-status">
+                  <div className="drawer-collapsed-status-row">
+                    <span className={`status-dot ${origin ? "ok" : ""}`} aria-hidden="true"></span>
+                    <span>{origin ? "Origin set" : "Set point A (origin)"}</span>
+                  </div>
+                  <div className="drawer-collapsed-status-row">
+                    <span className={`status-dot ${dest ? "ok" : ""}`} aria-hidden="true"></span>
+                    <span>{dest ? "Destination set" : "Set point B (destination)"}</span>
+                  </div>
+                  <div className="drawer-collapsed-status-row">
+                    <span className={`status-dot ${selectedRoute ? "ok" : ""}`} aria-hidden="true"></span>
+                    <span>{selectedRoute ? `Route: ${selectedRoute.code}` : "Choose a jeepney route for a better estimate"}</span>
+                  </div>
+                </div>
+                <button type="button" className="primary-btn drawer-collapsed-open" onClick={() => setDesktopPanelOpen(true)}>
+                  Open trip details
+                </button>
+                <div className="drawer-collapsed-tips">
+                  <div className="drawer-collapsed-tips-title">Quick tips</div>
+                  <ul>
+                    <li>Use <strong>My location</strong> to set your starting point faster.</li>
+                    <li>Select a jeepney route to get a more realistic fare estimate.</li>
+                    <li>Log trips after riding to track your daily budget.</li>
+                  </ul>
+                </div>
+              </div>
+            )}
             headerExtra={(
               <div className="sheet-fare-compact">
                 <strong>{breakdown ? formatPeso(breakdown.total) : "PHP 0.00"}</strong>

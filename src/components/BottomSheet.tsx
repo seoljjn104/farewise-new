@@ -30,6 +30,7 @@ export function BottomSheet(props: {
   snap?: Snap;
   onSnapChange?: (s: Snap) => void;
   headerExtra?: React.ReactNode;
+  desktopCollapsedPreview?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const isMobile = useIsMobile(980);
@@ -128,6 +129,11 @@ export function BottomSheet(props: {
           </span>
           <svg className={"drawer-chevron " + (props.desktopOpen ? "open" : "")} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
+        {!props.desktopOpen && props.desktopCollapsedPreview && (
+          <div className="drawer-collapsed-preview">
+            {props.desktopCollapsedPreview}
+          </div>
+        )}
         <div id="drawer-body" className="drawer-body" hidden={!props.desktopOpen}>
           {props.children}
         </div>

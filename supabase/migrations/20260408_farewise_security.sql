@@ -26,7 +26,7 @@ alter table public.otp_jti enable row level security;
 
 -- Expected app tables (create if missing). Adjust types as needed.
 create table if not exists public.trips (
-  id uuid primary key default gen_random_uuid(),
+  id text primary key default gen_random_uuid()::text,
   user_id uuid not null references auth.users(id) on delete cascade,
   origin text not null,
   destination text not null,
@@ -69,3 +69,9 @@ drop policy if exists "budgets_update_own" on public.budgets;
 create policy "budgets_update_own" on public.budgets for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 drop policy if exists "budgets_delete_own" on public.budgets;
 create policy "budgets_delete_own" on public.budgets for delete to authenticated using (user_id = auth.uid());
+
+
+-- Grants (required for PostgREST/Supabase client access)
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.trips to authenticated;
+grant select, insert, update, delete on public.budgets to authenticated;
