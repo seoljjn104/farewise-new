@@ -1,12 +1,14 @@
 ﻿import { useCallback, useState } from "react";
-import { supabase } from "../../lib/supabase";
+import { resetPasswordWithProof } from "../../lib/otp";
+import { isSupabaseConfigured, supabase } from "../../lib/supabase";
 
 export function ResetPassword(props: {
   email: string;
+  proof: string;
   onDone: () => void;
   onBackToLogin: () => void;
 }) {
-  const { email, onDone, onBackToLogin } = props;
+  const { email, proof, onDone, onBackToLogin } = props;
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -24,15 +26,18 @@ export function ResetPassword(props: {
     if (!agreed) { setError("Please agree to the Terms and Conditions to continue."); return; }
     setSaving(true);
     try {
-      const { error } = await supabase.auth.updateUser({ password: password.trim() });
-      if (error) throw error;
+      await resetPasswordWithProof(email, password.trim(), proof);
+      // Best-effort sign-in after reset so the user lands signed in.
+      if (isSupabaseConfigured) {
+        await supabase.auth.signInWithPassword({ email, password: password.trim() });
+      }
       onDone();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not reset password. Try again.");
     } finally {
       setSaving(false);
     }
-  }, [password, confirm, agreed, onDone]);
+  }, [password, confirm, agreed, email, proof, onDone]);
 
   return (
     <section className="auth-page" aria-labelledby="reset-heading">

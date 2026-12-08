@@ -12,6 +12,7 @@ const TripLogPage = lazy(() => import("./pages/TripLogPage").then((mod) => ({ de
 const FAQPage = lazy(() => import("./pages/FAQPage").then((mod) => ({ default: mod.FAQPage })));
 import { OTPVerify } from "./components/auth/OTPVerify";
 import { ResetPassword } from "./components/auth/ResetPassword";
+import { sendOtp, type OtpPurpose } from "./lib/otp";
 
 const STORAGE_KEY = "farewise_v2";
 const PAGE_FROM_PATH: Record<string, NavId> = { "/": "fare-check", "/fare-check": "fare-check", "/budget": "budget-planner", "/trips": "trip-log", "/faq": "faq" };
@@ -123,8 +124,11 @@ export default function App() {
   const [authUserId, setAuthUserId] = useState<string | null>(null);
   const [authPage, setAuthPage] = useState<"login" | "forgot" | "otp" | "reset-password" | null>(null);
   const [otpEmail, setOtpEmail] = useState("");
-  const [otpPurpose, setOtpPurpose] = useState<"signup" | "email">("email");
+  const [otpPurpose, setOtpPurpose] = useState<OtpPurpose>("reset");
+  const [otpChallenge, setOtpChallenge] = useState("");
+  const [otpProof, setOtpProof] = useState("");
   const [pendingPasswordReset, setPendingPasswordReset] = useState(false);
+  const [pendingSignup, setPendingSignup] = useState<{ firstName: string; middleName: string; lastName: string; email: string; password: string } | null>(null);
   const [authMode, setAuthMode] = useState<"login" | "signup" | "forgot">("login");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -296,20 +300,17 @@ export default function App() {
   function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     setAuthNotice("");
-    if (!isSupabaseConfigured) {
-      setAuthNotice("Auth is not configured in this demo build (missing Supabase env vars). Fare check and budget tools still work without login.");
-      return;
-    }
     if (authMode === "forgot") {
       if (!authEmail.trim()) { setAuthNotice("Email is required."); return; }
-      void supabase.auth.signInWithOtp({ email: authEmail.trim() }).then(({ error }) => {
-        if (error) { setAuthNotice(error.message); return; }
-        setOtpEmail(authEmail.trim());
-        setOtpPurpose("email");
+      void sendOtp(authEmail.trim(), "reset").then((res) => {
+        setOtpEmail(res.email);
+        setOtpChallenge(res.challenge);
+        setOtpPurpose("reset");
         setPendingPasswordReset(true);
+        setPendingSignup(null);
         setShowAuth(false);
         setAuthPage("otp");
-      });
+      }).catch((err) => setAuthNotice(err instanceof Error ? err.message : "Could not send code."));
       return;
     }
     if (!authEmail.trim()) { setAuthNotice("Email is required."); return; }
@@ -320,25 +321,26 @@ export default function App() {
       const pwError = validateSignupPassword(authPassword);
       if (pwError) { setAuthNotice(pwError); return; }
       if (authPassword !== authConfirmPassword) { setAuthNotice("Passwords do not match."); return; }
-      const fullName = [authFirstName.trim(), authMiddleName.trim(), authLastName.trim()].filter(Boolean).join(" ");
-      void supabase.auth.signUp({
+      const pending = {
+        firstName: authFirstName.trim(),
+        middleName: authMiddleName.trim(),
+        lastName: authLastName.trim(),
         email: authEmail.trim(),
         password: authPassword.trim(),
-        options: { data: { first_name: authFirstName.trim(), middle_name: authMiddleName.trim() || null, last_name: authLastName.trim(), full_name: fullName } },
-      }).then(({ data, error }) => {
-        if (error) { setAuthNotice(error.message); return; }
-        if (data.user && !data.user.confirmed_at) {
-          setOtpEmail(authEmail.trim());
-          setOtpPurpose("signup");
-          setPendingPasswordReset(false);
-          setAuthPage("otp");
-          setShowAuth(false);
-          setAuthNotice("");
-          return;
-        }
-        setAuthNotice("Account created. You're signed in.");
+      };
+      void sendOtp(pending.email, "signup").then((res) => {
+        setPendingSignup(pending);
+        setOtpEmail(res.email);
+        setOtpChallenge(res.challenge);
+        setOtpPurpose("signup");
+        setPendingPasswordReset(false);
         setShowAuth(false);
-      });
+        setAuthPage("otp");
+      }).catch((err) => setAuthNotice(err instanceof Error ? err.message : "Could not send verification code."));
+      return;
+    }
+    if (!isSupabaseConfigured) {
+      setAuthNotice("Auth is not configured in this demo build (missing Supabase env vars). Fare check and budget tools still work without login.");
       return;
     }
     void supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword.trim() }).then(({ error }) => {
@@ -373,15 +375,49 @@ export default function App() {
 
 
   // --- OTP verification result ---
-  const handleOtpVerified = useCallback((_code: string) => {
+  const handleOtpVerified = useCallback(async (proof: string) => {
     if (pendingPasswordReset) {
+      setOtpProof(proof);
       setAuthPage("reset-password");
+      return;
+    }
+    // Signup: OTP verified via our email service, now create the Supabase account.
+    if (otpPurpose === "signup" && pendingSignup) {
+      if (!isSupabaseConfigured) {
+        setAuthPage(null);
+        setShowAuth(true);
+        setAuthMode("login");
+        setAuthNotice("Email verified, but Supabase is not configured in this build so the account could not be created.");
+        return;
+      }
+      const fullName = [pendingSignup.firstName, pendingSignup.middleName, pendingSignup.lastName].filter(Boolean).join(" ");
+      const { data, error } = await supabase.auth.signUp({
+        email: pendingSignup.email,
+        password: pendingSignup.password,
+        options: { data: { first_name: pendingSignup.firstName, middle_name: pendingSignup.middleName || null, last_name: pendingSignup.lastName, full_name: fullName, email_verified_via_otp: true } },
+      });
+      if (error) {
+        setAuthPage(null);
+        setShowAuth(true);
+        setAuthMode("signup");
+        setAuthNotice(error.message);
+        return;
+      }
+      // If Supabase still requires email confirmation, try signing in directly (works when confirmation is disabled).
+      if (data.user && !data.session) {
+        await supabase.auth.signInWithPassword({ email: pendingSignup.email, password: pendingSignup.password });
+      }
+      setPendingSignup(null);
+      resetAuthFields();
+      setAuthPage(null);
+      setShowAuth(false);
+      setAuthNotice("Account created. You're signed in.");
       return;
     }
     setAuthPage(null);
     setShowAuth(false);
-    setAuthNotice("Verified. You're signed in.");
-  }, [pendingPasswordReset]);
+    setAuthNotice("Verified.");
+  }, [pendingPasswordReset, otpPurpose, pendingSignup]);
 
   return (
     <div className="app app-no-sidebar">
@@ -391,15 +427,17 @@ export default function App() {
         <OTPVerify
           email={otpEmail}
           purpose={otpPurpose}
-          onVerified={handleOtpVerified}
-          onBackToLogin={() => { setAuthPage(null); resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
+          challenge={otpChallenge}
+          onVerified={(proof) => { void handleOtpVerified(proof); }}
+          onBackToLogin={() => { setAuthPage(null); setPendingSignup(null); setPendingPasswordReset(false); resetAuthFields(); setShowAuth(true); setAuthMode("login"); }}
         />
       )}
       {authPage === "reset-password" && (
         <ResetPassword
           email={otpEmail}
-          onDone={() => { setAuthPage(null); setPendingPasswordReset(false); setAuthNotice("Password updated. You're signed in."); setShowAuth(false); }}
-          onBackToLogin={() => { setAuthPage(null); setPendingPasswordReset(false); resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
+          proof={otpProof}
+          onDone={() => { setAuthPage(null); setPendingPasswordReset(false); setOtpProof(""); resetAuthFields(); setAuthNotice("Password updated. You're signed in."); setShowAuth(false); }}
+          onBackToLogin={() => { setAuthPage(null); setPendingPasswordReset(false); setOtpProof(""); resetAuthFields(); setShowAuth(true); setAuthMode("login"); }}
         />
       )}
 

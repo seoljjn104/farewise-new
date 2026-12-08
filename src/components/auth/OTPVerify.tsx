@@ -1,150 +1,89 @@
-"use client";
-
-import { useCallback, useRef, useState, type ChangeEvent, type ClipboardEvent, type FocusEvent, type KeyboardEvent } from "react";
-import { supabase } from "../../lib/supabase";
+﻿import { useCallback, useRef, useState, type ChangeEvent, type ClipboardEvent, type KeyboardEvent } from "react";
+import { sendOtp, verifyOtpCode, type OtpPurpose } from "../../lib/otp";
 
 const CODE_LENGTH = 6;
 
-/**
- * OTP confirmation page.
- *
- * One centered vertical stack on a full-width section background, vertically
- * centered within the viewport height. Matches the FareWise design tokens
- * (teal accent, DM Sans, zinc/stone neutrals) so it feels like part of the
- * app, not a pasted-on template.
- *
- * Break-ui robustness handled in the input row:
- *   - paste of 6 digits distributes across fields
- *   - non-digits rejected, max 1 char per field
- *   - auto-advance on entry; backspace moves focus back
- *   - focus ring on the focused field
- *   - long helper email wraps instead of overflowing
- */
 export function OTPVerify(props: {
   email: string;
-  onVerified: (code: string) => void;
+  purpose: OtpPurpose;
+  challenge: string;
+  onVerified: (proof: string) => void;
   onBackToLogin: () => void;
   loading?: boolean;
-  purpose?: "signup" | "email";
 }) {
-  const { email, onVerified, onBackToLogin, loading = false, purpose = "email" } = props;
+  const { email, purpose, onVerified, onBackToLogin, loading = false } = props;
+  const [challenge, setChallenge] = useState(props.challenge);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
-  const [sentTo, setSentTo] = useState(email);
   const [resending, setResending] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const inputs = useRef<Array<HTMLInputElement | null>>([]);
 
   const mask = (value: string) => value.replace(/\D/g, "").slice(0, CODE_LENGTH);
 
-  const setValue = useCallback((next: string) => {
-    setCode(mask(next));
+  const handlePaste = useCallback((e: ClipboardEvent<HTMLInputElement>, index: number) => {
+    e.preventDefault();
+    const pasted = (e.clipboardData?.getData("text") ?? "").replace(/\D/g, "").slice(0, CODE_LENGTH);
+    if (!pasted) return;
+    setCode(pasted);
     setError("");
+    requestAnimationFrame(() => inputs.current[Math.min(index + pasted.length, CODE_LENGTH - 1)]?.focus());
   }, []);
 
-  // Handle paste: distribute up to 6 digits across the fields.
-  const handlePaste = useCallback(
-    (e: ClipboardEvent<HTMLInputElement>, index: number) => {
-      e.preventDefault();
-      const pasted = (e.clipboardData?.getData("text") ?? "").replace(/\D/g, "").slice(0, CODE_LENGTH);
-      if (!pasted) return;
-      const distributed = mask(pasted);
-      setCode(distributed);
-      setError("");
-      // Focus the field after the last pasted digit.
-      const nextIndex = Math.min(index + distributed.length, CODE_LENGTH - 1);
-      requestAnimationFrame(() => inputs.current[nextIndex]?.focus());
-    },
-    [],
-  );
-
-  const handleChange = useCallback(
-    (e: ChangeEvent<HTMLInputElement>, index: number) => {
-      const value = mask(e.target.value);
-      e.target.value = value;
-      setCode((prev) => {
-        const chars = prev.split("");
-        chars[index] = value.charAt(0) || "";
-        return chars.join("");
-      });
-      setError("");
-      if (value.length === 1 && index < CODE_LENGTH - 1) {
-        requestAnimationFrame(() => inputs.current[index + 1]?.focus());
-      }
-    },
-    [],
-  );
-
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLInputElement>, index: number) => {
-      if (e.key === "Backspace") {
-        const target = e.currentTarget;
-        if (target.value === "" && index > 0) {
-          e.preventDefault();
-          requestAnimationFrame(() => inputs.current[index - 1]?.focus());
-        }
-      }
-      if (e.key === "ArrowLeft" && index > 0) {
-        e.preventDefault();
-        requestAnimationFrame(() => inputs.current[index - 1]?.focus());
-      }
-      if (e.key === "ArrowRight" && index < CODE_LENGTH - 1) {
-        e.preventDefault();
-        requestAnimationFrame(() => inputs.current[index + 1]?.focus());
-      }
-    },
-    [],
-  );
-
-  const handleFocus = useCallback((index: number) => {
-    // Select content on focus so retyping replaces the digit cleanly.
-    requestAnimationFrame(() => inputs.current[index]?.select());
+  const handleChange = useCallback((e: ChangeEvent<HTMLInputElement>, index: number) => {
+    const value = mask(e.target.value);
+    e.target.value = value;
+    setCode((prev) => {
+      const chars = prev.padEnd(CODE_LENGTH, " ").slice(0, CODE_LENGTH).split("");
+      chars[index] = value.charAt(0) || "";
+      return chars.join("").replace(/\s/g, "");
+    });
+    setError("");
+    if (value.length === 1 && index < CODE_LENGTH - 1) requestAnimationFrame(() => inputs.current[index + 1]?.focus());
   }, []);
 
-  const handleSubmit = useCallback(
-    async (e: React.FormEvent) => {
+  const handleKeyDown = useCallback((e: KeyboardEvent<HTMLInputElement>, index: number) => {
+    if (e.key === "Backspace" && e.currentTarget.value === "" && index > 0) {
       e.preventDefault();
-      if (code.length !== CODE_LENGTH) {
-        setError("Please enter all 6 digits.");
-        return;
-      }
-      try {
-        // Verify the email OTP with Supabase. "signup" confirms a new account;
-        // "email" completes the signInWithOtp (forgot-password / magic-code) flow.
-        const { error } = await supabase.auth.verifyOtp({
-          type: purpose,
-          email: sentTo,
-          token: code,
-        });
-        if (error) throw error;
-        onVerified(code);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Invalid or expired code. Request a new one.",
-        );
-        // Clear the code so the user can re-enter.
-        setCode("");
-        inputs.current[0]?.focus();
-      }
-    },
-    [code, sentTo, onVerified],
-  );
+      requestAnimationFrame(() => inputs.current[index - 1]?.focus());
+    }
+    if (e.key === "ArrowLeft" && index > 0) { e.preventDefault(); requestAnimationFrame(() => inputs.current[index - 1]?.focus()); }
+    if (e.key === "ArrowRight" && index < CODE_LENGTH - 1) { e.preventDefault(); requestAnimationFrame(() => inputs.current[index + 1]?.focus()); }
+  }, []);
+
+  const handleFocus = useCallback((index: number) => { requestAnimationFrame(() => inputs.current[index]?.select()); }, []);
+
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (code.length !== CODE_LENGTH) { setError("Please enter all 6 digits."); return; }
+    setVerifying(true);
+    setError("");
+    try {
+      const res = await verifyOtpCode(email, purpose, code, challenge);
+      onVerified(res.proof);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Invalid or expired code. Request a new one.");
+      setCode("");
+      inputs.current[0]?.focus();
+    } finally {
+      setVerifying(false);
+    }
+  }, [code, email, purpose, challenge, onVerified]);
 
   const handleResend = useCallback(async () => {
     setError("");
     setResending(true);
     try {
-      const { error } = await supabase.auth.signInWithOtp({ email: sentTo });
-      if (error) throw error;
-      setResending(false);
+      const res = await sendOtp(email, purpose);
+      setChallenge(res.challenge);
+      setCode("");
+      inputs.current[0]?.focus();
     } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not resend code. Try again later.");
+    } finally {
       setResending(false);
-      setError(
-        err instanceof Error ? err.message : "Could not resend code. Try again later.",
-      );
     }
-  }, [sentTo]);
-
-  const helperText = `A 6-digit code was sent to ${sentTo}. It expires in a few minutes.`;
+  }, [email, purpose]);
 
   return (
     <section className="auth-page" aria-labelledby="otp-heading">
@@ -160,7 +99,7 @@ export function OTPVerify(props: {
         <div className="auth-card auth-card--page">
           <div className="auth-card-head">
             <h1 id="otp-heading">Enter verification code</h1>
-            <p>We sent a 6-digit code to <strong className="auth-email-wrap">{sentTo}</strong>. Enter it below to continue.</p>
+            <p>We sent a 6-digit code to <strong className="auth-email-wrap">{email}</strong>. Enter it below to continue.</p>
           </div>
 
           <div className="auth-form">
@@ -183,21 +122,21 @@ export function OTPVerify(props: {
                     onPaste={(e) => handlePaste(e, i)}
                     autoComplete={i === 0 ? "one-time-code" : "off"}
                     className="otp-input"
-                    disabled={loading}
+                    disabled={loading || verifying}
                     aria-label={`Digit ${i + 1}`}
                   />
                 ))}
               </form>
               <p id="otp-helper" className={"auth-helper-text " + (error ? "error" : "")}>
-                {error ? error : `The code expires in a few minutes. Check spam if you don't see it.`}
+                {error ? error : "The code expires in 10 minutes. Check spam if you don't see it."}
               </p>
             </div>
 
-            <button type="submit" form="otp-form" className="auth-submit" disabled={loading || code.length !== CODE_LENGTH}>
-              {loading ? "Verifying..." : "Verify code"}
+            <button type="submit" form="otp-form" className="auth-submit" disabled={loading || verifying || code.length !== CODE_LENGTH}>
+              {verifying ? "Verifying..." : "Verify code"}
             </button>
 
-            <button type="button" className="auth-link auth-link-center" onClick={handleResend} disabled={resending}>
+            <button type="button" className="auth-link auth-link-center" onClick={handleResend} disabled={resending || verifying}>
               {resending ? "Resending..." : "Didn't receive it? Resend code"}
             </button>
           </div>
