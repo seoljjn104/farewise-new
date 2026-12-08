@@ -57,8 +57,8 @@ export function FareCheckPage({ user, tariffs, onLogTrip }: Props) {
   const [amountPaid, setAmountPaid] = useState("");
 
   const [selectedRoute, setSelectedRoute] = useState<TransitRoute | null>(null);
-  const [desktopPanelOpen, setDesktopPanelOpen] = useState(true);
-  const [sheetSnap, setSheetSnap] = useState<"collapsed" | "half" | "expanded">("half");
+  const [desktopPanelOpen, setDesktopPanelOpen] = useState(false);
+  const [sheetSnap, setSheetSnap] = useState<"collapsed" | "half" | "expanded">("collapsed");
 
   // --- Search suggestions ---
   useEffect(() => {
