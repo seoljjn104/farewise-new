@@ -1,14 +1,14 @@
 ﻿import { useCallback, useState } from "react";
-import { resetPasswordWithProof } from "../../lib/otp";
+import { resetPasswordWithOtp } from "../../lib/otp";
 import { isSupabaseConfigured, supabase } from "../../lib/supabase";
 
 export function ResetPassword(props: {
   email: string;
-  proof: string;
+  otp: string;
   onDone: () => void;
   onBackToLogin: () => void;
 }) {
-  const { email, proof, onDone, onBackToLogin } = props;
+  const { email, otp, onDone, onBackToLogin } = props;
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -26,7 +26,7 @@ export function ResetPassword(props: {
     if (!agreed) { setError("Please agree to the Terms and Conditions to continue."); return; }
     setSaving(true);
     try {
-      await resetPasswordWithProof(email, password.trim(), proof);
+      await resetPasswordWithOtp(email, password.trim(), otp);
       // Best-effort sign-in after reset so the user lands signed in.
       if (isSupabaseConfigured) {
         await supabase.auth.signInWithPassword({ email, password: password.trim() });
@@ -37,7 +37,7 @@ export function ResetPassword(props: {
     } finally {
       setSaving(false);
     }
-  }, [password, confirm, agreed, email, proof, onDone]);
+  }, [password, confirm, agreed, email, otp, onDone]);
 
   return (
     <section className="auth-page" aria-labelledby="reset-heading">

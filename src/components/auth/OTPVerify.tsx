@@ -6,13 +6,11 @@ const CODE_LENGTH = 6;
 export function OTPVerify(props: {
   email: string;
   purpose: OtpPurpose;
-  challenge: string;
-  onVerified: (proof: string) => void;
+  onVerified: (code: string) => void;
   onBackToLogin: () => void;
   loading?: boolean;
 }) {
   const { email, purpose, onVerified, onBackToLogin, loading = false } = props;
-  const [challenge, setChallenge] = useState(props.challenge);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [resending, setResending] = useState(false);
@@ -59,8 +57,8 @@ export function OTPVerify(props: {
     setVerifying(true);
     setError("");
     try {
-      const res = await verifyOtpCode(email, purpose, code, challenge);
-      onVerified(res.proof);
+      const res = await verifyOtpCode(email, purpose, code);
+      onVerified(res.code);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid or expired code. Request a new one.");
       setCode("");
@@ -68,14 +66,13 @@ export function OTPVerify(props: {
     } finally {
       setVerifying(false);
     }
-  }, [code, email, purpose, challenge, onVerified]);
+  }, [code, email, purpose, onVerified]);
 
   const handleResend = useCallback(async () => {
     setError("");
     setResending(true);
     try {
-      const res = await sendOtp(email, purpose);
-      setChallenge(res.challenge);
+      await sendOtp(email, purpose);
       setCode("");
       inputs.current[0]?.focus();
     } catch (err) {
@@ -128,7 +125,7 @@ export function OTPVerify(props: {
                 ))}
               </form>
               <p id="otp-helper" className={"auth-helper-text " + (error ? "error" : "")}>
-                {error ? error : "The code expires in 10 minutes. Check spam if you don't see it."}
+                {error ? error : "Check your email inbox/spam for the code."}
               </p>
             </div>
 
