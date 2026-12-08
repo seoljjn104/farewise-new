@@ -19,6 +19,7 @@ type Props = {
   authUserId: string | null;
   tariffs: Record<VehicleType, Tariff>;
   onLogTrip: (trip: Omit<Trip, "id" | "at">) => void;
+  onSignIn: () => void;
   budget?: { period: "daily" | "weekly" | "monthly"; amount: number };
   spent?: number;
   budgetThreshold?: number;
@@ -26,9 +27,10 @@ type Props = {
 
 const SAVED_PLACES_KEY = "farewise-saved-places";
 
-function loadSavedPlaces(): SavedPlace[] {
+function loadSavedPlaces(authUserId: string | null): SavedPlace[] {
+  if (!authUserId) return [];
   try {
-    const raw = localStorage.getItem(SAVED_PLACES_KEY);
+    const raw = localStorage.getItem(`${SAVED_PLACES_KEY}:${authUserId}`);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -37,7 +39,7 @@ function loadSavedPlaces(): SavedPlace[] {
   }
 }
 
-export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, budgetThreshold = 80 }: Props) {
+export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, budget, spent = 0, budgetThreshold = 80 }: Props) {
   const [originQuery, setOriginQuery] = useState("");
   const [destQuery, setDestQuery] = useState("");
   const [origin, setOrigin] = useState<Place | null>(null);
@@ -45,7 +47,7 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
   const [originSug, setOriginSug] = useState<Place[]>([]);
   const [destSug, setDestSug] = useState<Place[]>([]);
   const [activePick, setActivePick] = useState<"origin" | "dest">("origin");
-  const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>(() => loadSavedPlaces(props.authUserId));
+  const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>(() => loadSavedPlaces(authUserId));
   const [routeLine, setRouteLine] = useState<LatLng[]>([]);
   const [routeDistanceKm, setRouteDistanceKm] = useState<number | null>(null);
   const suggestions = useMemo(() => (origin && dest ? suggestRoutes(ALL_ROUTES, origin.label, dest.label, 3) : []), [origin, dest]);
@@ -186,7 +188,7 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
   }
 
   function savePreset(name: "Home" | "School" | "Work") {
-    if (!props.authUserId) { setStatus("Sign in to save Home, School, and Work locations."); onSignIn(); return; }
+    if (!authUserId) { setStatus("Sign in to save Home, School, and Work locations."); onSignIn(); return; }
     const p = activePick === "origin" ? origin : dest;
     if (!p) { setStatus(`Pick a ${activePick === "origin" ? "origin" : "destination"} point first, then save it as ${name}.`); return; }
     setSavedPlaces((prev) => {
@@ -194,7 +196,7 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
       const next: SavedPlace = { id: existing?.id ?? uid(), name, label: p.label, lat: p.lat, lng: p.lng };
       const filtered = prev.filter((sp) => sp.name !== name);
       const updated = [...filtered, next];
-      try { if (props.authUserId) localStorage.setItem(`${SAVED_PLACES_KEY}:${props.authUserId}`, JSON.stringify(updated)); } catch { /* ignore */ }
+      try { if (authUserId) localStorage.setItem(`${SAVED_PLACES_KEY}:${authUserId}`, JSON.stringify(updated)); } catch { /* ignore */ }
       return updated;
     });
     setStatus(`${name} saved as ${p.label}.`);
