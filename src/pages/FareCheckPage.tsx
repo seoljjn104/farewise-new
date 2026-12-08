@@ -389,7 +389,7 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
                 onUseSaved={useSavedPlace}
                 onSavePreset={savePreset}
                 onSwap={swapPoints}
-                isSignedIn={!!props.authUserId}
+                isSignedIn={!!authUserId}
               /></div>
 
               <div className="desktop-step-label desktop-label-passenger" aria-hidden="true">Passenger</div>
