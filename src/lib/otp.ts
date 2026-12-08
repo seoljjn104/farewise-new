@@ -25,3 +25,14 @@ export async function verifyOtpCode(email: string, purpose: OtpPurpose, code: st
 export async function resetPasswordWithOtp(email: string, password: string, proof: string) {
   return postJson<{ ok: true }>("/api/reset-password", { email, password, proof });
 }
+
+export async function completeSignup(payload: {
+  email: string;
+  password: string;
+  proof: string;
+  firstName: string;
+  middleName?: string;
+  lastName: string;
+}) {
+  return postJson<{ ok: true }>("/api/complete-signup", payload);
+}
