@@ -18,6 +18,9 @@ type Props = {
   user: User | null;
   tariffs: Record<VehicleType, Tariff>;
   onLogTrip: (trip: Omit<Trip, "id" | "at">) => void;
+  budget?: { period: "daily" | "weekly" | "monthly"; amount: number };
+  spent?: number;
+  budgetThreshold?: number;
 };
 
 const SAVED_PLACES_KEY = "farewise-saved-places";
@@ -33,7 +36,7 @@ function loadSavedPlaces(): SavedPlace[] {
   }
 }
 
-export function FareCheckPage({ user, tariffs, onLogTrip }: Props) {
+export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, budgetThreshold = 80 }: Props) {
   const [originQuery, setOriginQuery] = useState("");
   const [destQuery, setDestQuery] = useState("");
   const [origin, setOrigin] = useState<Place | null>(null);
@@ -55,6 +58,7 @@ export function FareCheckPage({ user, tariffs, onLogTrip }: Props) {
   const [loadingRoute, setLoadingRoute] = useState(false);
   const [locating, setLocating] = useState(false);
   const [amountPaid, setAmountPaid] = useState("");
+  const [distanceMode, setDistanceMode] = useState<"route" | "road" | "manual">("road");
 
   const [selectedRoute, setSelectedRoute] = useState<TransitRoute | null>(null);
   const [desktopPanelOpen, setDesktopPanelOpen] = useState(false);
@@ -86,6 +90,7 @@ export function FareCheckPage({ user, tariffs, onLogTrip }: Props) {
       setRouteLine(r.geometry);
       setRouteDistanceKm(r.distanceKm);
       syncDistance(r.distanceKm);
+      setDistanceMode(selectedRoute ? "route" : "road");
       setStatus("");
     } catch {
       if (req !== routeReq.current) return;
@@ -397,7 +402,7 @@ export function FareCheckPage({ user, tariffs, onLogTrip }: Props) {
                   </label>
                   <label className="mini-field">
                     <span>Distance (km)</span>
-                    <input type="number" min="0" step="0.1" inputMode="decimal" value={distanceKm || ""} onChange={(e) => setDistanceKm(Number(e.target.value))} placeholder="0.0" />
+                    <input type="number" min="0" step="0.1" inputMode="decimal" value={distanceKm || ""} onChange={(e) => { setDistanceKm(Number(e.target.value)); setDistanceMode("manual"); }} placeholder="0.0" />
                   </label>
                 </div>
               </div>
@@ -418,6 +423,10 @@ export function FareCheckPage({ user, tariffs, onLogTrip }: Props) {
                   canLog={!!breakdown}
                   selectedRoute={selectedRoute}
                   isUpdating={loadingRoute}
+                  distanceMode={distanceMode}
+                  budget={budget}
+                  spent={spent}
+                  budgetThreshold={budgetThreshold}
                 />
               </div>
             </div>

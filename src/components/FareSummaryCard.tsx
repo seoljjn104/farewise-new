@@ -1,4 +1,4 @@
-import { formatPeso, round2 } from "../lib/fare";
+﻿import { formatPeso, round2 } from "../lib/fare";
 import type { FareBreakdown, Tariff, VehicleType } from "../lib/types";
 import type { TransitRoute } from "../lib/routes";
 
@@ -17,28 +17,33 @@ type Props = {
   canLog: boolean;
   selectedRoute?: TransitRoute | null;
   isUpdating?: boolean;
+  distanceMode?: "route" | "road" | "manual";
+  budget?: { period: "daily" | "weekly" | "monthly"; amount: number };
+  spent?: number;
+  budgetThreshold?: number;
 };
 
-/**
- * Secondary fare details (progressive disclosure).
- * The sticky FareBanner shows the headline total; this panel holds breakdown + logging.
- */
 export function FareSummaryCard(props: Props) {
   const b = props.breakdown;
   const paid = Number(props.amountPaid);
   const overpay = b && props.amountPaid !== "" && paid > b.total;
+  const tariff = b ? props.tariffs[b.legs[0].vehicleType] : null;
+  const modeLabel = props.distanceMode === "route" ? "Route estimate" : props.distanceMode === "manual" ? "Manual distance" : "Road-distance estimate";
+  const projectedSpend = (props.spent ?? 0) + (b ? (props.amountPaid !== "" && paid > 0 ? paid : b.total) : 0);
+  const budget = props.budget;
+  const willExceed = !!budget && budget.amount > 0 && b != null && projectedSpend > budget.amount;
+  const willHitThreshold = !!budget && budget.amount > 0 && b != null && !willExceed && (projectedSpend / budget.amount) * 100 >= (props.budgetThreshold ?? 80);
 
   return (
     <div className="fare-details">
       <div className="fare-details-head">
         <div>
           <div className="block-title">Fare breakdown</div>
-          <div className="block-sub">Official matrix math for your current route.</div>
+          <div className="block-sub">How your fare was calculated (LTFRB matrix).</div>
         </div>
         {props.isUpdating && <span className="updating-pill" aria-live="polite">Updating…</span>}
       </div>
 
-      {/* Skeleton / empty state */}
       {!b ? (
         <div className="fare-skeleton" aria-hidden={!props.isUpdating}>
           <div className="skel-line skel-lg" />
@@ -57,13 +62,13 @@ export function FareSummaryCard(props: Props) {
               return (
                 <div key={i} className="fare-leg">
                   <div className="fare-leg-main">
-                    <span className="fare-leg-name">Leg {i + 1} · {vehicleLabel(l.vehicleType)}</span>
+                    <span className="fare-leg-name">{b.legs.length > 1 ? `Leg ${i + 1} · ` : ""}{vehicleLabel(l.vehicleType)}</span>
                     <span className="fare-leg-value">{formatPeso(l.netFare)}</span>
                   </div>
                   <div className="fare-leg-sub">
-                    {l.distanceKm.toFixed(2)} km · {formatPeso(t.baseFare)} first {t.baseKm} km + {l.succeedingKm} km × {formatPeso(t.perKmRate)}
-                    {l.discount > 0 ? ` − ${formatPeso(l.discount)} discount` : ""}
-                    {overMin > 0 ? "" : " · within minimum"}
+                    {l.distanceKm.toFixed(2)} km ({modeLabel}) · {formatPeso(t.baseFare)} first {t.baseKm} km
+                    {overMin > 0 ? ` + ${l.succeedingKm} km × ${formatPeso(t.perKmRate)} (rounded up)` : " · within minimum distance"}
+                    {l.discount > 0 ? ` − ${formatPeso(l.discount)} discount (${Math.round(b.discountRate * 100)}%)` : ""}
                   </div>
                 </div>
               );
@@ -71,14 +76,26 @@ export function FareSummaryCard(props: Props) {
           </div>
 
           <div className="fare-totals">
-            <div className="fare-total-row"><span>Gross</span><span>{formatPeso(b.totalGross)}</span></div>
-            <div className="fare-total-row"><span>Discount</span><span>-{formatPeso(b.totalDiscount)}</span></div>
-            <div className="fare-total-row total"><span>Total</span><span>{formatPeso(b.total)}</span></div>
+            <div className="fare-total-row"><span>Distance used</span><span>{props.totalDistance.toFixed(2)} km</span></div>
+            <div className="fare-total-row"><span>Gross fare</span><span>{formatPeso(b.totalGross)}</span></div>
+            <div className="fare-total-row"><span>Discount ({Math.round(b.discountRate * 100)}%)</span><span>-{formatPeso(b.totalDiscount)}</span></div>
+            <div className="fare-total-row total"><span>Total estimated fare</span><span>{formatPeso(b.total)}</span></div>
+          </div>
+
+          {(willExceed || willHitThreshold) && (
+            <div className={"inline-note " + (willExceed ? "error" : "")} style={{ marginTop: 10 }} role="status">
+              {willExceed
+                ? `This trip would put you over your ${budget?.period} budget (${formatPeso(projectedSpend)} / ${formatPeso(budget?.amount ?? 0)}).`
+                : `This trip would pass your ${props.budgetThreshold ?? 80}% budget alert (${formatPeso(projectedSpend)} / ${formatPeso(budget?.amount ?? 0)}).`}
+            </div>
+          )}
+
+          <div className="inline-note" style={{ marginTop: 10 }} role="note">
+            <strong>Estimate only.</strong> Actual fare may vary by route, stop, or updated fare board. Verify with the official LTFRB fare matrix/board.
           </div>
         </>
       )}
 
-      {/* Payment / log (kept intact) */}
       <div className="fare-log">
         <label className="mini-field">
           <span>Amount you'll pay (PHP)</span>
@@ -107,7 +124,13 @@ export function FareSummaryCard(props: Props) {
       )}
 
       <div className="fare-source">
-        Estimate based on road distance and LTFRB matrix. Official fare board is the final reference.
+        {tariff ? (
+          <>
+            Source: <a href={tariff.sourceUrl} target="_blank" rel="noreferrer">LTFRB fare matrix reference</a> · {tariff.label} · effective {tariff.effectiveDate}. Final fare is determined by the official fare board.
+          </>
+        ) : (
+          <>Estimate based on road distance and LTFRB matrix. Official fare board is the final reference.</>
+        )}
       </div>
     </div>
   );
