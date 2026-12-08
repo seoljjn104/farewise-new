@@ -2535,3 +2535,12 @@ button.auth-backdrop {
   .desktop-drawer .fare-source { margin: 12px 0 0; padding: 12px 14px; }
   .desktop-drawer .save-confirmed { margin-top: 12px; }
 }
+
+.field-hint{display:block;margin-top:6px;font-size:11px;line-height:1.5;color:var(--muted);}
+
+/* Leaflet brand alignment (override vendor default blue) */
+.leaflet-container a{color:var(--teal);}
+.leaflet-container a:hover,.leaflet-container a:focus{color:var(--teal-dark);}
+.leaflet-bar a{color:var(--ink);}
+
+.leaflet-control-zoom a:focus-visible,.map-ctrl:focus-visible,.passenger-chip:focus-visible,.preset-chip:focus-visible,.faq-tab:focus-visible,.faq-question:focus-visible,.route-item:focus-visible,.pick-toggle-btn:focus-visible,.saved-chip:focus-visible,.auth-link:focus-visible,.primary-btn:focus-visible,.hero-primary-btn:focus-visible,.ghost-btn:focus-visible,.drawer-toggle:focus-visible,.sheet-handle-btn:focus-visible,.sheet-snap-toggle:focus-visible{outline:2px solid var(--teal);outline-offset:2px;}

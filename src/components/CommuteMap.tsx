@@ -82,6 +82,20 @@ function InvalidateSizeOnResize() {
   return null;
 }
 
+function AccessibleMapControls() {
+  const map = useMap();
+  useEffect(() => {
+    const container = map.getContainer();
+    const zoomIn = container.parentElement?.querySelector(".leaflet-control-zoom-in") as HTMLElement | null;
+    const zoomOut = container.parentElement?.querySelector(".leaflet-control-zoom-out") as HTMLElement | null;
+    if (zoomIn) { zoomIn.setAttribute("aria-label", "Zoom in"); zoomIn.setAttribute("role", "button"); }
+    if (zoomOut) { zoomOut.setAttribute("aria-label", "Zoom out"); zoomOut.setAttribute("role", "button"); }
+    container.setAttribute("role", "application");
+    container.setAttribute("aria-label", "Interactive map. Use search fields to set origin and destination, or click the map.");
+  }, [map]);
+  return null;
+}
+
 function ClickSetter({ onPick }: { onPick: (p: LatLng) => void }) {
   useMapEvents({ click(e) { preserveAppScroll(() => onPick({ lat: e.latlng.lat, lng: e.latlng.lng })); } });
   return null;
@@ -126,17 +140,17 @@ type Props = {
 export function CommuteMap(props: Props) {
   const points = [props.origin, props.dest].filter(Boolean) as LatLng[];
   return (
-    <div className="map-panel">
+    <div className="map-panel" role="region" aria-label="Route map">
       <div className="map-panel-top">
         <div className="map-panel-title-wrap">
           <div className="map-panel-title">Route map</div>
-          <div className="map-panel-sub">{props.origin && props.dest ? "Route ready · drag pins to adjust" : props.activePick === "origin" ? "Set point A on the map or search" : "Set point B on the map or search"} <span className="map-status-inline">· A {props.origin ? "set" : "not set"} / B {props.dest ? "set" : "not set"}</span></div>
+          <div className="map-panel-sub" id="map-help-text">{props.origin && props.dest ? "Route ready · drag pins to adjust" : props.activePick === "origin" ? "Set point A on the map or search" : "Set point B on the map or search"} <span className="map-status-inline">· A {props.origin ? "set" : "not set"} / B {props.dest ? "set" : "not set"}</span></div>
         </div>
         <div className="map-active-pill"><span className={"mini-dot " + (props.activePick === "origin" ? "a" : "b")} />{props.activePick === "origin" ? "Setting Origin (A)" : "Setting Destination (B)"}</div>
       </div>
 
-      <div className="map-canvas">
-        <MapContainer center={[CEBU_CENTER.lat, CEBU_CENTER.lng]} zoom={13} scrollWheelZoom={false} style={{ height: "100%", width: "100%" }}>
+      <div className="map-canvas" aria-describedby="map-help-text">
+        <MapContainer center={[CEBU_CENTER.lat, CEBU_CENTER.lng]} zoom={13} scrollWheelZoom={false} style={{ height: "100%", width: "100%" }} keyboard={true} aria-label="Interactive map for selecting origin and destination">
           <TileLayer
             attribution='&copy; OpenStreetMap contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -144,8 +158,9 @@ export function CommuteMap(props: Props) {
           <ClickSetter onPick={props.onPick} />
           <PreserveMapScroll />
           <InvalidateSizeOnResize />
-          {props.origin && <Marker position={[props.origin.lat, props.origin.lng]} icon={originIcon} draggable={true} eventHandlers={{ dragend: (e) => { const ll = e.target.getLatLng(); preserveAppScroll(() => props.onDragOrigin({ lat: ll.lat, lng: ll.lng })); } }} />}
-          {props.dest && <Marker position={[props.dest.lat, props.dest.lng]} icon={destIcon} draggable={true} eventHandlers={{ dragend: (e) => { const ll = e.target.getLatLng(); preserveAppScroll(() => props.onDragDest({ lat: ll.lat, lng: ll.lng })); } }} />}
+          <AccessibleMapControls />
+          {props.origin && <Marker position={[props.origin.lat, props.origin.lng]} icon={originIcon} draggable={true} title="Origin (A)" alt="Origin point A" eventHandlers={{ dragend: (e) => { const ll = e.target.getLatLng(); preserveAppScroll(() => props.onDragOrigin({ lat: ll.lat, lng: ll.lng })); } }} />}
+          {props.dest && <Marker position={[props.dest.lat, props.dest.lng]} icon={destIcon} draggable={true} title="Destination (B)" alt="Destination point B" eventHandlers={{ dragend: (e) => { const ll = e.target.getLatLng(); preserveAppScroll(() => props.onDragDest({ lat: ll.lat, lng: ll.lng })); } }} />}
           {props.routeLine.length > 0 && <Polyline positions={props.routeLine.map(p => [p.lat, p.lng])} pathOptions={{ color: "#0f766e", weight: 5, opacity: 0.85 }} />}
           {points.length > 0 && <FitBounds points={points} />}
         </MapContainer>

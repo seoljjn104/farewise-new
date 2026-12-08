@@ -66,10 +66,10 @@ export function FAQPage({ tariffs }: Props) {
           <div className="faq-tools">
             <label className="search-field">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/></svg>
-              <input value={faqQuery} onChange={(e) => setFaqQuery(e.target.value)} placeholder="Search FAQs..." />
+              <input aria-label="Search FAQs" value={faqQuery} onChange={(e) => setFaqQuery(e.target.value)} placeholder="Search FAQs..." />
             </label>
             <div className="faq-tabs">
-              {cats.map((c) => <button key={c.id} className={"faq-tab " + (faqCat === c.id ? "active" : "")} onClick={() => setFaqCat(c.id as any)}>{c.label}</button>)}
+              {cats.map((c) => <button key={c.id} type="button" aria-pressed={faqCat === c.id} className={"faq-tab " + (faqCat === c.id ? "active" : "")} onClick={() => setFaqCat(c.id as any)}>{c.label}</button>)}
             </div>
           </div>
 
@@ -78,7 +78,7 @@ export function FAQPage({ tariffs }: Props) {
               const open = openFaq === item.q;
               return (
                 <div key={item.q} className={"faq-item " + (open ? "open" : "")}>
-                  <button className="faq-question" aria-expanded={open} onClick={() => setOpenFaq(open ? null : item.q)}>
+                  <button type="button" className="faq-question" aria-expanded={open} onClick={() => setOpenFaq(open ? null : item.q)}>
                     <span className="faq-q-left">
                       <span className="faq-cat-pill">{item.cat}</span>
                       <span className="faq-q-label">{item.q}</span>

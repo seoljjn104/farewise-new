@@ -98,16 +98,26 @@ export function FareSummaryCard(props: Props) {
 
       <div className="fare-log">
         <label className="mini-field">
-          <span>Amount you'll pay (PHP)</span>
+          <span id="amount-paid-label">Amount you'll pay (PHP)</span>
           <input
             type="number"
             min="0"
+            max="10000"
             step="0.25"
             inputMode="decimal"
+            aria-labelledby="amount-paid-label"
+            aria-describedby="amount-paid-hint"
             value={props.amountPaid}
-            onChange={(e) => props.onAmountPaid(e.target.value)}
+            onChange={(e) => {
+              const raw = e.target.value;
+              if (raw === "") { props.onAmountPaid(""); return; }
+              const n = Number(raw);
+              if (!Number.isFinite(n)) return;
+              props.onAmountPaid(String(Math.max(0, Math.min(10000, n))));
+            }}
             placeholder={b ? String(b.total) : "0.00"}
           />
+          <span id="amount-paid-hint" className="field-hint">Enter the amount you will pay, from 0 to 10,000 PHP.</span>
         </label>
         <button className="primary-btn full" onClick={props.onLogTrip} disabled={!props.canLog}>
           Log this trip

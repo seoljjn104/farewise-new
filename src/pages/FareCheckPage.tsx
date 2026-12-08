@@ -443,8 +443,25 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
                     </select>
                   </label>
                   <label className="mini-field">
-                    <span>Distance (km)</span>
-                    <input type="number" min="0" step="0.1" inputMode="decimal" value={distanceKm || ""} onChange={(e) => { setDistanceKm(Number(e.target.value)); setDistanceMode("manual"); }} placeholder="0.0" />
+                    <span id="distance-label">Distance (km)</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="200"
+                      step="0.1"
+                      inputMode="decimal"
+                      aria-labelledby="distance-label"
+                      aria-describedby="distance-hint"
+                      value={distanceKm === 0 ? "" : distanceKm}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        const next = raw === "" ? 0 : Math.max(0, Math.min(200, Number(raw)));
+                        setDistanceKm(Number.isFinite(next) ? next : 0);
+                        setDistanceMode("manual");
+                      }}
+                      placeholder="0.0"
+                    />
+                    <span id="distance-hint" className="field-hint">Enter a value from 0 to 200 km.</span>
                   </label>
                 </div>
               </div>

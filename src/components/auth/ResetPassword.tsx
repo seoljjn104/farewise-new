@@ -91,7 +91,7 @@ export function ResetPassword(props: {
 
             <label className="auth-check-row">
               <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-              <span>I agree to the <a className="auth-link" href="/faq" onClick={(e) => e.preventDefault()}>Terms and Conditions</a></span>
+              <span>I agree to the <a className="auth-link" href="/faq" target="_blank" rel="noreferrer">Terms and Conditions</a></span>
             </label>
 
             {error && <div className="auth-notice" role="alert">{error}</div>}
