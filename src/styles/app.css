@@ -1849,7 +1849,7 @@ a:hover { color: var(--teal-dark); }
   font-weight: 600;
   color: var(--ink);
 }
-.sheet-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
+.sheet-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
 .sheet-snap-toggle {
   display: inline-flex;
   align-items: center;
@@ -2511,7 +2511,7 @@ button.auth-backdrop {
 }
 
 @media (min-width: 981px) {
-  .desktop-drawer .drawer-body { padding: 0 20px 16px; }
+  .desktop-drawer .drawer-body { padding: 2px 20px 16px; }
   .desktop-drawer .controls-stack { gap: 12px; }
   .desktop-drawer .block-head { margin-bottom: 10px; gap: 10px; }
   .desktop-drawer .block-title { font-size: 0.92rem; letter-spacing: -0.01em; }
