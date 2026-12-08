@@ -2380,3 +2380,30 @@ button.auth-backdrop {
   .fare-banner-right { gap: 10px; }
   .fare-banner-divider { display: none; }
 }
+
+/* Compact auth modal / signup */
+.auth-shell--compact { gap: 16px; width: min(100%, 480px); }
+.auth-card--compact { padding: 28px 28px 24px; }
+.auth-card-top--end { justify-content: flex-end; margin-bottom: 10px; }
+.auth-form--signup { gap: 14px; margin-top: 20px; }
+.auth-name-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.auth-name-grid .auth-field:nth-child(3) { grid-column: span 1; }
+.auth-input-wrap--plain input {
+  padding-left: 14px;
+}
+.auth-opt { color: var(--muted); font-weight: 400; }
+.auth-field-hint {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+@media (max-width: 640px) {
+  .auth-name-grid { grid-template-columns: 1fr; gap: 12px; }
+  .auth-card--compact { padding: 20px 18px; }
+  .auth-form--signup { gap: 12px; margin-top: 16px; }
+}

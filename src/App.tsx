@@ -11,7 +11,6 @@ const BudgetPage = lazy(() => import("./pages/BudgetPage").then((mod) => ({ defa
 const TripLogPage = lazy(() => import("./pages/TripLogPage").then((mod) => ({ default: mod.TripLogPage })));
 const FAQPage = lazy(() => import("./pages/FAQPage").then((mod) => ({ default: mod.FAQPage })));
 import { OTPVerify } from "./components/auth/OTPVerify";
-import { ForgotPassword } from "./components/auth/ForgotPassword";
 import { ResetPassword } from "./components/auth/ResetPassword";
 
 const STORAGE_KEY = "farewise_v2";
@@ -129,6 +128,12 @@ export default function App() {
   const [authMode, setAuthMode] = useState<"login" | "signup" | "forgot">("login");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
+  const [authConfirmPassword, setAuthConfirmPassword] = useState("");
+  const [authFirstName, setAuthFirstName] = useState("");
+  const [authMiddleName, setAuthMiddleName] = useState("");
+  const [authLastName, setAuthLastName] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [authNotice, setAuthNotice] = useState("");
   const [showAuth, setShowAuth] = useState(false);
 
@@ -258,6 +263,26 @@ export default function App() {
     .reduce((sum, t) => sum + t.amountPaid, 0));
   const budgetRemaining = budget.amount > 0 ? round2(budget.amount - spent) : null;
 
+  function resetAuthFields() {
+    setAuthEmail("");
+    setAuthPassword("");
+    setAuthConfirmPassword("");
+    setAuthFirstName("");
+    setAuthMiddleName("");
+    setAuthLastName("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+    setAuthNotice("");
+  }
+
+  function validateSignupPassword(pw: string): string | null {
+    if (pw.length < 8) return "Password must be at least 8 characters.";
+    if (!/[A-Z]/.test(pw)) return "Password must include at least one uppercase letter.";
+    if (!/[a-z]/.test(pw)) return "Password must include at least one lowercase letter.";
+    if (!/[0-9]/.test(pw)) return "Password must include at least one number.";
+    return null;
+  }
+
   // --- Auth actions ---
   function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -268,18 +293,35 @@ export default function App() {
     }
     if (authMode === "forgot") {
       if (!authEmail.trim()) { setAuthNotice("Email is required."); return; }
-      setAuthPage("forgot");
-      setOtpEmail(authEmail.trim());
-      setAuthPassword("");
+      void supabase.auth.signInWithOtp({ email: authEmail.trim() }).then(({ error }) => {
+        if (error) { setAuthNotice(error.message); return; }
+        setOtpEmail(authEmail.trim());
+        setOtpPurpose("email");
+        setPendingPasswordReset(true);
+        setShowAuth(false);
+        setAuthPage("otp");
+      });
       return;
     }
-    if (!authEmail.trim() || !authPassword.trim()) { setAuthNotice("Email and password are required."); return; }
+    if (!authEmail.trim()) { setAuthNotice("Email is required."); return; }
+    if (!authPassword.trim()) { setAuthNotice("Password is required."); return; }
     if (authMode === "signup") {
-      void supabase.auth.signUp({ email: authEmail.trim(), password: authPassword.trim() }).then(({ data, error }) => {
+      if (!authFirstName.trim()) { setAuthNotice("First name is required."); return; }
+      if (!authLastName.trim()) { setAuthNotice("Last name is required."); return; }
+      const pwError = validateSignupPassword(authPassword);
+      if (pwError) { setAuthNotice(pwError); return; }
+      if (authPassword !== authConfirmPassword) { setAuthNotice("Passwords do not match."); return; }
+      const fullName = [authFirstName.trim(), authMiddleName.trim(), authLastName.trim()].filter(Boolean).join(" ");
+      void supabase.auth.signUp({
+        email: authEmail.trim(),
+        password: authPassword.trim(),
+        options: { data: { first_name: authFirstName.trim(), middle_name: authMiddleName.trim() || null, last_name: authLastName.trim(), full_name: fullName } },
+      }).then(({ data, error }) => {
         if (error) { setAuthNotice(error.message); return; }
         if (data.user && !data.user.confirmed_at) {
           setOtpEmail(authEmail.trim());
           setOtpPurpose("signup");
+          setPendingPasswordReset(false);
           setAuthPage("otp");
           setShowAuth(false);
           setAuthNotice("");
@@ -341,20 +383,14 @@ export default function App() {
           email={otpEmail}
           purpose={otpPurpose}
           onVerified={handleOtpVerified}
-          onBackToLogin={() => { setAuthPage(null); setShowAuth(true); setAuthMode("login"); }}
-        />
-      )}
-      {authPage === "forgot" && (
-        <ForgotPassword
-          onOtpSent={(email) => { setOtpEmail(email); setOtpPurpose("email"); setPendingPasswordReset(true); setAuthPage("otp"); }}
-          onBackToLogin={() => { setAuthPage(null); setShowAuth(true); setAuthMode("login"); setPendingPasswordReset(false); }}
+          onBackToLogin={() => { setAuthPage(null); resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
         />
       )}
       {authPage === "reset-password" && (
         <ResetPassword
           email={otpEmail}
           onDone={() => { setAuthPage(null); setPendingPasswordReset(false); setAuthNotice("Password updated. You're signed in."); setShowAuth(false); }}
-          onBackToLogin={() => { setAuthPage(null); setPendingPasswordReset(false); setShowAuth(true); setAuthMode("login"); }}
+          onBackToLogin={() => { setAuthPage(null); setPendingPasswordReset(false); resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
         />
       )}
 
@@ -368,7 +404,7 @@ export default function App() {
             onMenu={() => setSidebarOpen((v) => !v)}
             onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
             onOpenBudget={() => navigateTo("budget-planner")}
-            onLogin={() => { setAuthMode("login"); setAuthNotice(""); setShowAuth(true); }}
+            onLogin={() => { resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
             onLogout={async () => {
               if (isSupabaseConfigured) await supabase.auth.signOut();
               setUser(null);
@@ -403,7 +439,7 @@ export default function App() {
                 tariffs={tariffs}
                 budgetThreshold={budgetThreshold}
                 setBudgetThreshold={setBudgetThreshold}
-                onSignIn={() => { setAuthMode("login"); setAuthNotice(""); setShowAuth(true); }}
+                onSignIn={() => { resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
               />
             )}
 
@@ -442,7 +478,7 @@ export default function App() {
                     }
                   }
                 }}
-                onSignIn={() => { setAuthMode("login"); setAuthNotice(""); setShowAuth(true); }}
+                onSignIn={() => { resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
               />
             )}
 
@@ -484,40 +520,96 @@ export default function App() {
             </footer>
           )}
 
-          {/* Auth modal (login / signup / forgot email entry) */}
+          {/* Auth modal (login / signup / forgot) */}
           {showAuth && (
             <div className="auth-overlay" role="dialog" aria-modal="true">
               <button type="button" className="auth-backdrop" aria-label="Close dialog" onClick={() => setShowAuth(false)} />
-              <div className="auth-shell">
+              <div className="auth-shell auth-shell--compact">
                 <div className="auth-brand"><span className="auth-brand-mark">FW</span><span className="auth-brand-name">FareWise</span></div>
-                <div className="auth-card">
-                  <div className="auth-card-top">
-                    <button type="button" className="auth-back-btn" onClick={() => {
-                      if (authMode === "forgot") { setAuthMode("login"); setAuthNotice(""); }
-                      else setShowAuth(false);
-                    }} aria-label="Back">
-                      â† Back
-                    </button>
+                <div className="auth-card auth-card--compact">
+                  <div className="auth-card-top auth-card-top--end">
                     <button type="button" className="auth-close-btn" onClick={() => setShowAuth(false)} aria-label="Close">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
                     </button>
                   </div>
                   <div className="auth-card-head">
                     <h2>{authMode === "login" ? "Welcome back" : authMode === "signup" ? "Create your account" : "Reset your password"}</h2>
-                    <p>{authMode === "login" ? "Sign in to your FareWise account." : authMode === "signup" ? "Create a FareWise account for this device." : "Enter your email and we'll send a 6-digit code to verify your identity."}</p>
+                    <p>{authMode === "login" ? "Sign in to your FareWise account." : authMode === "signup" ? "Create a FareWise account to save your trips and budget." : "Enter your email and we'll send a 6-digit code to verify your identity."}</p>
                   </div>
-                  <form onSubmit={handleLogin} className="auth-form">
-                    <div className="auth-field"><label htmlFor="auth-email">Email <span className="auth-req">*</span></label><div className="auth-input-wrap"><span className="auth-input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span><input id="auth-email" type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com" /></div></div>
-                    <div className="auth-field"><label htmlFor="auth-pass">Password <span className="auth-req">*</span></label><div className="auth-input-wrap"><span className="auth-input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><input id="auth-pass" type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Enter your password" /></div></div>
-                    <div className="auth-row"><button type="button" className="auth-link" onClick={() => { setPendingPasswordReset(true); setAuthPage("forgot"); setAuthNotice(""); setShowAuth(false); }}>Forgot password?</button></div>
-                    {authNotice && <div className="auth-notice">{authNotice}</div>}
-                    <button type="submit" className="auth-submit">{authMode === "login" ? "Sign in" : "Create account"}</button>
+
+                  <form onSubmit={handleLogin} className={"auth-form " + (authMode === "signup" ? "auth-form--signup" : "")}>
+                    {authMode === "signup" && (
+                      <div className="auth-name-grid">
+                        <div className="auth-field">
+                          <label htmlFor="auth-first-name">First name <span className="auth-req">*</span></label>
+                          <div className="auth-input-wrap auth-input-wrap--plain">
+                            <input id="auth-first-name" type="text" value={authFirstName} onChange={(e) => setAuthFirstName(e.target.value)} placeholder="First name" autoComplete="given-name" required />
+                          </div>
+                        </div>
+                        <div className="auth-field">
+                          <label htmlFor="auth-middle-name">Middle name <span className="auth-opt">(optional)</span></label>
+                          <div className="auth-input-wrap auth-input-wrap--plain">
+                            <input id="auth-middle-name" type="text" value={authMiddleName} onChange={(e) => setAuthMiddleName(e.target.value)} placeholder="Middle name" autoComplete="additional-name" />
+                          </div>
+                        </div>
+                        <div className="auth-field">
+                          <label htmlFor="auth-last-name">Last name <span className="auth-req">*</span></label>
+                          <div className="auth-input-wrap auth-input-wrap--plain">
+                            <input id="auth-last-name" type="text" value={authLastName} onChange={(e) => setAuthLastName(e.target.value)} placeholder="Last name" autoComplete="family-name" required />
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="auth-field">
+                      <label htmlFor="auth-email">Email <span className="auth-req">*</span></label>
+                      <div className="auth-input-wrap">
+                        <span className="auth-input-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span>
+                        <input id="auth-email" type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required />
+                      </div>
+                    </div>
+
+                    {authMode !== "forgot" && (
+                      <div className="auth-field">
+                        <label htmlFor="auth-pass">Password <span className="auth-req">*</span></label>
+                        <div className="auth-input-wrap">
+                          <span className="auth-input-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                          <input id="auth-pass" type={showPassword ? "text" : "password"} value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder={authMode === "signup" ? "Create a password" : "Enter your password"} autoComplete={authMode === "signup" ? "new-password" : "current-password"} required />
+                          <button type="button" className="auth-input-toggle" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? "Hide" : "Show"}</button>
+                        </div>
+                        {authMode === "signup" && <p className="auth-field-hint">Use at least 8 characters with uppercase, lowercase, and a number.</p>}
+                      </div>
+                    )}
+
+                    {authMode === "signup" && (
+                      <div className="auth-field">
+                        <label htmlFor="auth-confirm-pass">Confirm password <span className="auth-req">*</span></label>
+                        <div className="auth-input-wrap">
+                          <span className="auth-input-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                          <input id="auth-confirm-pass" type={showConfirmPassword ? "text" : "password"} value={authConfirmPassword} onChange={(e) => setAuthConfirmPassword(e.target.value)} placeholder="Confirm your password" autoComplete="new-password" required />
+                          <button type="button" className="auth-input-toggle" onClick={() => setShowConfirmPassword((v) => !v)} aria-label={showConfirmPassword ? "Hide password" : "Show password"}>{showConfirmPassword ? "Hide" : "Show"}</button>
+                        </div>
+                      </div>
+                    )}
+
+                    {authMode === "login" && (
+                      <div className="auth-row">
+                        <button type="button" className="auth-link" onClick={() => { setAuthMode("forgot"); setAuthNotice(""); setPendingPasswordReset(true); }}>Forgot password?</button>
+                      </div>
+                    )}
+
+                    {authNotice && <div className="auth-notice" role="status">{authNotice}</div>}
+
+                    <button type="submit" className="auth-submit">
+                      {authMode === "login" ? "Sign in" : authMode === "signup" ? "Create account" : "Send code"}
+                    </button>
+
                     <p className="auth-helper">
-                      {authMode === "login" ? (<>Don't have an account? <button type="button" className="auth-link" onClick={() => { setAuthMode("signup"); setAuthNotice(""); }}>Create account</button></>)
-                      : (<>Already have an account? <button type="button" className="auth-link" onClick={() => { setAuthMode("login"); setAuthNotice(""); }}>Sign in</button></>)}
+                      {authMode === "login" ? (<>Don&apos;t have an account? <button type="button" className="auth-link" onClick={() => { setAuthMode("signup"); setAuthNotice(""); }}>Create account</button></>)
+                        : authMode === "signup" ? (<>Already have an account? <button type="button" className="auth-link" onClick={() => { setAuthMode("login"); setAuthNotice(""); }}>Sign in</button></>)
+                        : (<button type="button" className="auth-link" onClick={() => { setAuthMode("login"); setAuthNotice(""); setPendingPasswordReset(false); }}>Back to sign in</button>)}
                     </p>
                   </form>
-                  <p className="auth-note">Sign in to save your trips and budget to your FareWise account.</p>
                 </div>
               </div>
             </div>
@@ -527,9 +619,3 @@ export default function App() {
     </div>
   );
 }
-
-
-
-
-
-
