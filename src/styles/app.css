@@ -1964,6 +1964,7 @@ a:hover { color: var(--teal-dark); }
   }
   .drawer-collapsed-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
   .drawer-collapsed-amount { font-family: var(--font-display); font-size: 2rem; line-height: 1; color: var(--ink); letter-spacing: -0.03em; }
+  .drawer-collapsed-amount-sm { font-size: 1.35rem; line-height: 1.2; }
   .drawer-collapsed-meta { display: flex; flex-direction: column; gap: 6px; text-align: right; font-size: 13px; color: var(--muted-2); font-weight: 500; }
   .drawer-collapsed-status { display: flex; flex-direction: column; gap: 12px; padding: 4px 2px; }
   .drawer-collapsed-status-row { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink-2); }

@@ -322,8 +322,8 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
               <div className="drawer-collapsed-card">
                 <div className="drawer-collapsed-fare">
                   <div>
-                    <div className="drawer-collapsed-label">Estimated fare</div>
-                    <div className="drawer-collapsed-amount">{breakdown ? formatPeso(breakdown.total) : "PHP 0.00"}</div>
+                    <div className="drawer-collapsed-label">Trip status</div>
+                    <div className="drawer-collapsed-amount drawer-collapsed-amount-sm">{breakdown ? "Fare ready" : "Ready to calculate"}</div>
                   </div>
                   <div className="drawer-collapsed-meta">
                     <span>{totalDistance > 0 ? `${totalDistance.toFixed(2)} km` : "No distance yet"}</span>
