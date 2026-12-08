@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeFare, DEFAULT_TARIFFS, formatPeso, round2 } from "../lib/fare";
 import { reverseGeocode, routeOsrm, searchPlaces } from "../lib/geo";
 import type { FareBreakdown, LatLng, PassengerType, Place, SavedPlace, Tariff, Trip, User, VehicleType } from "../lib/types";
-import { CommuteMap } from "../components/CommuteMap";
+const CommuteMap = lazy(() => import("../components/CommuteMap").then((m) => ({ default: m.CommuteMap })));
 import { RoutePlanner } from "../components/RoutePlanner";
 import { FareSummaryCard } from "../components/FareSummaryCard";
 import { RouteSelector } from "../components/RouteSelector";

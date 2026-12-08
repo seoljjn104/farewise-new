@@ -442,6 +442,9 @@ export default function App() {
               setUser(null);
               setTrips([]);
               setBudget({ period: "daily", amount: 150 });
+              setActivePageState("home");
+              window.history.pushState({ page: "home" }, "", PATH_FROM_PAGE["home"] ?? "/");
+              applyPageMeta("home");
             }}
           />
           <Sidebar active={activePage} open={sidebarOpen} tripCount={trips.length} onNavigate={navigateTo} onClose={() => setSidebarOpen(false)} />
