@@ -4,15 +4,17 @@ export function Sidebar(props: {
   active: NavId;
   open: boolean;
   tripCount: number;
+  isSignedIn: boolean;
   onNavigate: (id: NavId) => void;
   onClose: () => void;
 }) {
-  const items: Array<{ id: NavId; label: string; icon: string; badge?: number }> = [
+  const items: Array<{ id: NavId; label: string; icon: string; badge?: number; authOnly?: boolean }> = [
     { id: "fare-check", label: "Fare Check", icon: "route" },
-    { id: "budget-planner", label: "Budget Planner", icon: "wallet" },
-    { id: "trip-log", label: "Trip Log", icon: "list", badge: props.tripCount || undefined },
+    { id: "budget-planner", label: "Budget Planner", icon: "wallet", authOnly: true },
+    { id: "trip-log", label: "Trip Log", icon: "list", badge: props.tripCount || undefined, authOnly: true },
     { id: "faq", label: "Fare FAQ", icon: "help" },
   ];
+  const visibleItems = items.filter((item) => props.isSignedIn || !item.authOnly);
 
   return (
     <>
