@@ -214,10 +214,19 @@ export default function App() {
 
   useEffect(() => {
     if (!showAuth) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setShowAuth(false); };
     window.addEventListener("keydown", onKey);
     const t = window.setTimeout(() => { (document.querySelector(".auth-close-btn") as HTMLButtonElement | null)?.focus(); }, 0);
-    return () => { window.removeEventListener("keydown", onKey); window.clearTimeout(t); };
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      window.removeEventListener("keydown", onKey);
+      window.clearTimeout(t);
+    };
   }, [showAuth]);
   useEffect(() => { if (!sidebarOpen) return; const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSidebarOpen(false); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }, [sidebarOpen]);
 
