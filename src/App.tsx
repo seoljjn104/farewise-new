@@ -141,7 +141,7 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState("");
   const [showAuth, setShowAuth] = useState(false);
 
-  const [budget, setBudget] = useState<Budget>(saved.budget ?? { period: "daily", amount: 150 });
+  const [budget, setBudget] = useState<Budget>(saved.budget ?? { period: "daily", amount: 0 });
   const [trips, setTrips] = useState<Trip[]>(saved.trips ?? []);
   const [tripsSaveError, setTripsSaveError] = useState<string | null>(null);
   const [tariffs] = useState<Record<VehicleType, Tariff>>(saved.tariffs ?? DEFAULT_TARIFFS);
@@ -448,13 +448,13 @@ export default function App() {
               if (isSupabaseConfigured) await supabase.auth.signOut();
               setUser(null);
               setTrips([]);
-              setBudget({ period: "daily", amount: 150 });
+              setBudget({ period: "daily", amount: 0 });
               setActivePage("fare-check");
               window.history.pushState({}, "", PATH_FROM_PAGE["fare-check"]);
               applyPageMeta("fare-check");
             }}
           />
-          <Sidebar active={activePage} open={sidebarOpen} tripCount={trips.length} onNavigate={navigateTo} onClose={() => setSidebarOpen(false)} />
+          <Sidebar active={activePage} open={sidebarOpen} tripCount={trips.length} isSignedIn={!!authUserId} onNavigate={navigateTo} onClose={() => setSidebarOpen(false)} />
           <main id="main-content" className={"app-main " + (sidebarOpen ? "drawer-open " : "") + (activePage === "fare-check" ? "no-scroll-page" : "")} tabIndex={-1}>
             <Suspense fallback={
               <div className="page-wrap" style={{ minHeight: 400, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12 }}>

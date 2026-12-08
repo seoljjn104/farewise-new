@@ -129,8 +129,10 @@ export function BudgetPage({ user, authUserId, budget, setBudget, trips, tariffs
                     </select>
                   </label>
                   <label className="mini-field"><span>Commute budget (PHP)</span>
-                    <input type="number" min="0" step="1" value={budget.amount} onChange={(e) => {
-                      const amount = Number(e.target.value);
+                    <input type="number" min="0" step="1" inputMode="decimal" value={budget.amount} onChange={(e) => {
+                      const raw = e.target.value;
+                      const amount = raw === "" ? 0 : Math.max(0, Number(raw));
+                      if (!Number.isFinite(amount)) return;
                       setBudget({ ...budget, amount });
                       void saveBudget({ ...budget, amount });
                     }} />

@@ -18,6 +18,7 @@ export function RoutePlanner(props: {
   onUseSaved: (p: SavedPlace) => void;
   onSavePreset: (name: "Home" | "School" | "Work") => void;
   onSwap: () => void;
+  isSignedIn: boolean;
 }) {
   return (
     <div className="planner-block">
@@ -56,20 +57,22 @@ export function RoutePlanner(props: {
         />
       </div>
 
-      <div className="saved-row">
-        <span className="saved-label">Quick places</span>
-        <div className="saved-chips">
-          {(["Home", "School", "Work"] as const).map((name) => {
-            const saved = props.savedPlaces.find(p => p.name.toLowerCase() === name.toLowerCase());
-            return (
-              <button key={name} type="button" className={"saved-chip " + (saved ? "has" : "")} onClick={() => saved ? props.onUseSaved(saved) : props.onSavePreset(name)} title={saved ? `Use ${name}: ${saved.label}` : `Save current ${props.activePick === "origin" ? "origin" : "destination"} as ${name}`}>
-                <span className="saved-chip-name">{name}</span>
-                <span className="saved-chip-sub">{saved ? "set" : "save"}</span>
-              </button>
-            );
-          })}
+      {props.isSignedIn && (
+        <div className="saved-row">
+          <span className="saved-label">Quick places</span>
+          <div className="saved-chips">
+            {(["Home", "School", "Work"] as const).map((name) => {
+              const saved = props.savedPlaces.find(p => p.name.toLowerCase() === name.toLowerCase());
+              return (
+                <button key={name} type="button" className={"saved-chip " + (saved ? "has" : "")} onClick={() => saved ? props.onUseSaved(saved) : props.onSavePreset(name)} title={saved ? `Use ${name}: ${saved.label}` : `Save current ${props.activePick === "origin" ? "origin" : "destination"} as ${name}`}>
+                  <span className="saved-chip-name">{name}</span>
+                  <span className="saved-chip-sub">{saved ? "set" : "save"}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

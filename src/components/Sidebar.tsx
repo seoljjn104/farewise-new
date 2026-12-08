@@ -26,7 +26,7 @@ export function Sidebar(props: {
 
         <nav className="sidebar-nav" aria-label="Primary">
           <div className="nav-section-label">Workspace</div>
-          {items.map((item) => (
+          {visibleItems.map((item) => (
             <button key={item.id} className={"nav-item " + (props.active === item.id ? "active" : "")} onClick={() => { props.onNavigate(item.id); props.onClose(); }}>
               <NavIcon name={item.icon} />
               <span className="nav-label">{item.label}</span>

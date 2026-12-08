@@ -12,6 +12,7 @@ export function TopBar(props: {
   onOpenBudget: () => void;
   onLogin: () => void;
   onLogout: () => void;
+  isSignedIn: boolean;
 }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -97,14 +98,18 @@ export function TopBar(props: {
 
         <div className="navbar-status" aria-label="Commute snapshot">
           <span className="navbar-status-pill subtle">LTFRB rates</span>
-          <button type="button" className="navbar-status-pill" onClick={props.onOpenBudget} title="Open Budget Planner">
-            <span className="navbar-status-label">Today</span>
-            <span className="navbar-status-value">{formatPeso(props.todaySpent)}</span>
-          </button>
-          <button type="button" className="navbar-status-pill" onClick={props.onOpenBudget} title="Open Budget Planner">
-            <span className="navbar-status-label">Budget left</span>
-            <span className="navbar-status-value">{props.budgetRemaining == null ? "Set budget" : formatPeso(Math.max(0, props.budgetRemaining))}</span>
-          </button>
+          {props.isSignedIn && (
+            <>
+              <button type="button" className="navbar-status-pill" onClick={props.onOpenBudget} title="Open Budget Planner">
+                <span className="navbar-status-label">Today</span>
+                <span className="navbar-status-value">{formatPeso(props.todaySpent)}</span>
+              </button>
+              <button type="button" className="navbar-status-pill" onClick={props.onOpenBudget} title="Open Budget Planner">
+                <span className="navbar-status-label">Budget left</span>
+                <span className="navbar-status-value">{props.budgetRemaining == null ? "Set budget" : formatPeso(Math.max(0, props.budgetRemaining))}</span>
+              </button>
+            </>
+          )}
         </div>
       </div>
 

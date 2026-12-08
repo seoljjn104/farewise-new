@@ -2289,3 +2289,51 @@ export const MANDAUE_NORTH_ROUTES: TransitRoute[] = [
 
 // Backward-compatible alias
 export const ALL_ROUTES = MANDAUE_NORTH_ROUTES;
+
+
+export type RouteSuggestion = {
+  route: TransitRoute;
+  rideOnStop: string;
+  dropOffStop: string;
+  transfers: 0;
+  confidence: "name-match";
+  reason: string;
+};
+
+function norm(s: string) { return s.toLowerCase().replace(/[^a-z0-9s]/g, " ").replace(/s+/g, " ").trim(); }
+function scorePlace(stop: string, place: string) {
+  const a = norm(stop); const b = norm(place);
+  if (!a || !b) return 0;
+  if (b.includes(a) || a.includes(b)) return 3;
+  const at = new Set(a.split(" ").filter(w => w.length > 2));
+  const bt = new Set(b.split(" ").filter(w => w.length > 2));
+  let hit = 0; for (const t of at) if (bt.has(t)) hit++;
+  return hit >= 2 ? 2 : hit === 1 ? 1 : 0;
+}
+
+export function suggestRoutes(routes: TransitRoute[], originLabel: string, destLabel: string, limit = 3): RouteSuggestion[] {
+  const out: RouteSuggestion[] = [];
+  for (const r of routes) {
+    const stops = r.keyStops.length ? r.keyStops : [r.origin, r.destination];
+    let bestO = -1; let bestOScore = 0;
+    let bestD = -1; let bestDScore = 0;
+    stops.forEach((stop, i) => {
+      const os = scorePlace(stop, originLabel);
+      const ds = scorePlace(stop, destLabel);
+      if (os > bestOScore) { bestOScore = os; bestO = i; }
+      if (ds > bestDScore) { bestDScore = ds; bestD = i; }
+    });
+    if (bestOScore > 0 && bestDScore > 0 && bestO !== bestD && bestO < bestD) {
+      out.push({
+        route: r,
+        rideOnStop: stops[bestO],
+        dropOffStop: stops[bestD],
+        transfers: 0,
+        confidence: "name-match",
+        reason: "Matches your origin and destination stop names in route direction."
+      });
+    }
+  }
+  out.sort((a,b) => (b.route.keyStops.length - a.route.keyStops.length) || a.route.code.localeCompare(b.route.code));
+  return out.slice(0, limit);
+}

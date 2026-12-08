@@ -9,13 +9,14 @@ import { RouteSelector } from "../components/RouteSelector";
 import { FareBanner } from "../components/FareBanner";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { BottomSheet } from "../components/BottomSheet";
-import { MANDAUE_NORTH_ROUTES, type TransitRoute } from "../lib/routes";
+import { MANDAUE_NORTH_ROUTES, type TransitRoute, suggestRoutes } from "../lib/routes";
 import { passengerLabel } from "../lib/passenger";
 
 function uid() { return Math.random().toString(36).slice(2, 10); }
 
 type Props = {
   user: User | null;
+  authUserId: string | null;
   tariffs: Record<VehicleType, Tariff>;
   onLogTrip: (trip: Omit<Trip, "id" | "at">) => void;
   budget?: { period: "daily" | "weekly" | "monthly"; amount: number };
@@ -44,9 +45,10 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
   const [originSug, setOriginSug] = useState<Place[]>([]);
   const [destSug, setDestSug] = useState<Place[]>([]);
   const [activePick, setActivePick] = useState<"origin" | "dest">("origin");
-  const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>(() => loadSavedPlaces());
+  const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>(() => loadSavedPlaces(props.authUserId));
   const [routeLine, setRouteLine] = useState<LatLng[]>([]);
   const [routeDistanceKm, setRouteDistanceKm] = useState<number | null>(null);
+  const suggestions = useMemo(() => (origin && dest ? suggestRoutes(ALL_ROUTES, origin.label, dest.label, 3) : []), [origin, dest]);
   const [distanceKm, setDistanceKm] = useState(0);
   const [vehicleType, setVehicleType] = useState<VehicleType>("traditional_jeepney");
   const [rideOnStop, setRideOnStop] = useState("");
@@ -184,6 +186,7 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
   }
 
   function savePreset(name: "Home" | "School" | "Work") {
+    if (!props.authUserId) { setStatus("Sign in to save Home, School, and Work locations."); onSignIn(); return; }
     const p = activePick === "origin" ? origin : dest;
     if (!p) { setStatus(`Pick a ${activePick === "origin" ? "origin" : "destination"} point first, then save it as ${name}.`); return; }
     setSavedPlaces((prev) => {
@@ -191,7 +194,7 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
       const next: SavedPlace = { id: existing?.id ?? uid(), name, label: p.label, lat: p.lat, lng: p.lng };
       const filtered = prev.filter((sp) => sp.name !== name);
       const updated = [...filtered, next];
-      try { localStorage.setItem(SAVED_PLACES_KEY, JSON.stringify(updated)); } catch { /* ignore */ }
+      try { if (props.authUserId) localStorage.setItem(`${SAVED_PLACES_KEY}:${props.authUserId}`, JSON.stringify(updated)); } catch { /* ignore */ }
       return updated;
     });
     setStatus(`${name} saved as ${p.label}.`);
@@ -384,6 +387,7 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
                 onUseSaved={useSavedPlace}
                 onSavePreset={savePreset}
                 onSwap={swapPoints}
+                isSignedIn={!!props.authUserId}
               /></div>
 
               <div className="desktop-step-label desktop-label-passenger" aria-hidden="true">Passenger</div>
