@@ -1,5 +1,5 @@
 ﻿import { createClient } from "@supabase/supabase-js";
-import { normalizeEmail, verifyProof, assertRateLimit } from "./_otp.js";
+import { normalizeEmail, verifyProof, consumeProofJti, assertRateLimit } from "./_otp.js";
 
 function sameOrigin(req) {
   const origin = req.headers?.origin;
@@ -36,7 +36,7 @@ export default async function handler(req, res) {
     if (!first || !last) return res.status(400).json({ error: "Missing signup data." });
     await assertRateLimit(`signup:${normalized}`, 10, 10 * 60 * 1000);
 
-    const payload = await verifyProof(proof, normalized, "signup");
+    const payload = await verifyProof(proof, normalized, "signup", { consume: false });
     if (!payload) return res.status(400).json({ error: "Signup verification expired or invalid. Please try again." });
 
     const admin = getAdmin();
@@ -63,6 +63,12 @@ export default async function handler(req, res) {
       },
     });
     if (createError) throw createError;
+
+    const consumed = await consumeProofJti(proof, normalized, "signup");
+    if (!consumed.ok) {
+      // account was created; treat as success (proof may have been consumed by a retry)
+      console.warn("signup proof jti consume failed after account creation");
+    }
 
     return res.status(200).json({ ok: true, mode: "created" });
   } catch (err) {

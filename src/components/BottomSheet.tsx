@@ -1,4 +1,5 @@
 ﻿import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 export type Snap = "collapsed" | "half" | "expanded" | "free";
 
@@ -39,9 +40,11 @@ export function BottomSheet(props: {
 
   const getBounds = () => {
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-    const minTop = 64; // full view top
+    const map = typeof document !== "undefined" ? (document.querySelector(".workspace-map .map-panel") as HTMLElement | null) : null;
+    const mapBottom = map ? Math.round(map.getBoundingClientRect().bottom) + 8 : 64;
+    const minTop = Math.max(64, Math.min(mapBottom, vh - 220)); // full view: stop at map end
     const maxTop = vh - 92; // collapsed peek
-    const halfTop = Math.round(vh * 0.48);
+    const halfTop = Math.round(vh * 0.52);
     return { minTop, maxTop, halfTop };
   };
 
@@ -137,7 +140,7 @@ export function BottomSheet(props: {
   const isMostlyFull = current <= minTop + 40;
   const isMostlyCollapsed = current >= maxTop - 20;
 
-  return (
+  const sheet = (
     <section
       id="fare-sheet"
       className={"bottom-sheet snap-free" + (dragging ? " dragging" : "")}
@@ -209,4 +212,6 @@ export function BottomSheet(props: {
       </div>
     </section>
   );
+
+  return typeof document !== "undefined" ? createPortal(sheet, document.body) : sheet;
 }

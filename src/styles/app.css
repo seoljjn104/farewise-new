@@ -364,8 +364,8 @@ a:hover { color: var(--teal-dark); }
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
-  gap: 20px;
-  padding: 20px 32px 32px;
+  gap: 18px;
+  padding: 12px 32px 20px;
   align-items: start;
 }
 .workspace-left {
@@ -380,8 +380,8 @@ a:hover { color: var(--teal-dark); }
 .workspace-right { min-width: 0; min-height: 560px; }
 .workspace-map-first { gap: 20px; }
 .workspace-map { min-width: 0; }
-.workspace-controls { min-width: 0; position: sticky; top: 88px; }
-.fare-check-top { padding: 0 32px; margin-bottom: 10px; }
+.workspace-controls { min-width: 0; position: sticky; top: 84px; }
+.fare-check-top { padding: 0 32px; margin-bottom: 6px; }
 
 /* Fare Banner */
 .fare-banner {
@@ -924,8 +924,8 @@ a:hover { color: var(--teal-dark); }
 
 /* Map panel */
 .map-panel {
-  height: clamp(560px, calc(100dvh - 220px), 820px);
-  min-height: 560px;
+  height: clamp(500px, calc(100dvh - 185px), 820px);
+  min-height: 500px;
   background: var(--surface);
   position: relative;
   z-index: 1;
@@ -1715,16 +1715,16 @@ a:hover { color: var(--teal-dark); }
   .navbar-brand-name { font-size: 1.15rem; }
   .navbar-status { display: none; }
 
-  .fare-hero { padding: 6px 16px 0; }
-  .fare-hero-inner { padding: 6px 0 2px; gap: 8px; flex-direction: row; align-items: center; justify-content: space-between; }
+  .fare-hero { padding: 2px 16px 0; }
+  .fare-hero-inner { padding: 2px 0 2px; gap: 8px; flex-direction: row; align-items: center; justify-content: space-between; }
   .fare-hero-kicker { display: none; }
-  .fare-hero-title { font-size: 1.2rem; max-width: none; line-height: 1.2; }
+  .fare-hero-title { font-size: 1.05rem; max-width: none; line-height: 1.2; }
   .fare-hero-sub { display: none; }
   .fare-hero-actions { width: auto; gap: 8px; flex: 0 0 auto; }
-  .hero-primary-btn { width: auto; justify-content: center; min-height: 38px; padding: 8px 14px; font-size: 13px; }
+  .hero-primary-btn { width: auto; justify-content: center; min-height: 34px; padding: 6px 12px; font-size: 12px; }
   .hero-secondary-link { display: none; }
 
-  .fare-check-top { padding: 0 16px; margin-bottom: 4px; }
+  .fare-check-top { padding: 0 16px; margin-bottom: 2px; }
   .fare-banner {
     flex-direction: row;
     align-items: center;
@@ -1744,8 +1744,8 @@ a:hover { color: var(--teal-dark); }
   .fare-banner-discount-btn { padding: 2px 7px; font-size: 10px; min-height: 26px; }
   .fare-banner-divider { height: 22px; }
 
-  .workspace { padding: 6px 16px 12px; gap: 10px; }
-  .workspace-map .map-panel { min-height: 56dvh; }
+  .workspace { padding: 4px 16px 10px; gap: 8px; }
+  .workspace-map .map-panel { min-height: 54dvh; height: min(58dvh, 520px); }
 
   .kpi-grid { grid-template-columns: 1fr; }
   .panel-head { padding: 20px 20px 0; }
@@ -1765,6 +1765,11 @@ a:hover { color: var(--teal-dark); }
   border-radius: 20px;
   overflow: hidden;
   box-shadow: 0 8px 28px rgba(26,35,33,0.06);
+}
+.desktop-drawer.open {
+  max-height: clamp(500px, calc(100dvh - 185px), 820px);
+  display: flex;
+  flex-direction: column;
 }
 .drawer-toggle {
   width: 100%;
@@ -1790,7 +1795,7 @@ a:hover { color: var(--teal-dark); }
 .drawer-toggle-sub { font-size: 13px; color: var(--muted); }
 .drawer-chevron { color: var(--muted); transition: transform 200ms var(--ease); flex-shrink: 0; }
 .drawer-chevron.open { transform: rotate(180deg); color: var(--teal); }
-.drawer-body { padding: 0 24px 24px; }
+.drawer-body { padding: 0 22px 22px; overflow-y: auto; min-height: 0; }
 .drawer-body[hidden] { display: none; }
 
 /* Bottom sheet (mobile) */
@@ -2075,7 +2080,7 @@ button.auth-backdrop {
 
 /* Landing/about section on fare check */
 .fare-hero {
-  padding: 18px 32px 0;
+  padding: 8px 32px 0;
   max-width: 1600px;
   margin: 0 auto;
   width: 100%;
@@ -2084,8 +2089,8 @@ button.auth-backdrop {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 24px;
-  padding: 10px 0 14px;
+  gap: 20px;
+  padding: 6px 0 10px;
   border-bottom: 1px solid var(--line);
 }
 .fare-hero-kicker {

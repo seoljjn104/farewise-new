@@ -141,12 +141,22 @@ export async function makeProof(email, purpose) {
   return signPayload(payload);
 }
 
-export async function verifyProof(token, email, purpose) {
+export async function verifyProof(token, email, purpose, { consume = true } = {}) {
   const payload = verifyPayload(token);
   if (!payload || payload.kind !== "proof") return null;
   if (payload.purpose !== purpose) return null;
   if (normalizeEmail(payload.email) !== normalizeEmail(email)) return null;
-  const used = await consumeJti(payload.jti, { purpose, email: normalizeEmail(email) });
-  if (!used.ok) return null;
+  if (consume) {
+    const used = await consumeJti(payload.jti, { purpose, email: normalizeEmail(email) });
+    if (!used.ok) return null;
+  }
   return payload;
+}
+
+export async function consumeProofJti(token, email, purpose) {
+  const payload = verifyPayload(token);
+  if (!payload || payload.kind !== "proof") return { ok: false };
+  if (payload.purpose !== purpose) return { ok: false };
+  if (normalizeEmail(payload.email) !== normalizeEmail(email)) return { ok: false };
+  return consumeJti(payload.jti, { purpose, email: normalizeEmail(email) });
 }
