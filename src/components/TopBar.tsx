@@ -14,6 +14,7 @@ export function TopBar(props: {
   onLogout: () => void;
 }) {
   const [profileOpen, setProfileOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -21,7 +22,7 @@ export function TopBar(props: {
     const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
     document.documentElement.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setProfileOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setConfirmSignOut(false); setProfileOpen(false); } };
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prevBodyOverflow;
@@ -32,6 +33,7 @@ export function TopBar(props: {
 
   const displayName = props.user?.name || props.user?.email?.split("@")[0] || "Commuter";
   const email = props.user?.email || "";
+  const close = () => { setConfirmSignOut(false); setProfileOpen(false); };
 
   return (
     <>
@@ -73,7 +75,7 @@ export function TopBar(props: {
           </div>
 
           {props.user ? (
-            <button className="navbar-avatar" aria-label={`Open profile menu for ${displayName}`} title={displayName} onClick={() => setProfileOpen(true)}>
+            <button className="navbar-avatar" aria-label={`Open profile menu for ${displayName}`} title={displayName} onClick={() => { setConfirmSignOut(false); setProfileOpen(true); }}>
               {(displayName || "?").slice(0, 1).toUpperCase()}
             </button>
           ) : (
@@ -83,26 +85,37 @@ export function TopBar(props: {
       </header>
 
       {profileOpen && props.user && (
-        <div className="auth-modal-overlay" role="dialog" aria-modal="true" aria-label="Profile" onClick={() => setProfileOpen(false)}>
+        <div className="auth-modal-overlay" role="dialog" aria-modal="true" aria-label={confirmSignOut ? "Sign out" : "Profile"} onClick={close}>
           <div className="auth-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420 }}>
-            <button type="button" className="auth-modal-close" onClick={() => setProfileOpen(false)} aria-label="Close">
+            <button type="button" className="auth-modal-close" onClick={close} aria-label="Close">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
             </button>
-            <div className="auth-card-head" style={{ paddingRight: 28 }}>
-              <p className="eyebrow" style={{ marginBottom: 10 }}>Profile</p>
-              <h2 style={{ marginBottom: 8 }}>{displayName}</h2>
-              {email && <p style={{ wordBreak: "break-word" }}>{email}</p>}
-            </div>
-            <div style={{ display: "grid", gap: 10 }}>
-              <button
-                type="button"
-                className="auth-submit"
-                onClick={() => { setProfileOpen(false); props.onLogout(); }}
-              >
-                Sign out
-              </button>
-              <button type="button" className="auth-link auth-link-center" onClick={() => setProfileOpen(false)}>Close</button>
-            </div>
+
+            {!confirmSignOut ? (
+              <>
+                <div className="auth-card-head" style={{ paddingRight: 28 }}>
+                  <p className="eyebrow" style={{ marginBottom: 10 }}>Profile</p>
+                  <h2 style={{ marginBottom: 8 }}>{displayName}</h2>
+                  {email && <p style={{ wordBreak: "break-word" }}>{email}</p>}
+                </div>
+                <div style={{ display: "grid", gap: 10 }}>
+                  <button type="button" className="auth-submit" onClick={() => setConfirmSignOut(true)}>Sign out</button>
+                  <button type="button" className="auth-link auth-link-center" onClick={close}>Close</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="auth-card-head" style={{ paddingRight: 28 }}>
+                  <p className="eyebrow" style={{ marginBottom: 10 }}>Sign out</p>
+                  <h2 style={{ marginBottom: 8 }}>Sign out of FareWise?</h2>
+                  <p>You can sign back in anytime with your email and password.</p>
+                </div>
+                <div style={{ display: "grid", gap: 10 }}>
+                  <button type="button" className="auth-submit" onClick={() => { close(); props.onLogout(); }}>Sign out</button>
+                  <button type="button" className="auth-link auth-link-center" onClick={() => setConfirmSignOut(false)}>Cancel</button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
