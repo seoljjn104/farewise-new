@@ -43,6 +43,7 @@ export async function searchPlaces(query: string): Promise<Place[]> {
   url.searchParams.set("bbox", CEBU_BBOX);
   url.searchParams.set("proximity", "123.8854,10.3157");
   url.searchParams.set("language", "en");
+  url.searchParams.set("types", "poi,address");
   const res = await fetch(url.toString());
   if (!res.ok) throw new Error("Search failed");
   const data = (await res.json()) as { features?: MapboxFeature[] };
