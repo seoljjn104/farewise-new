@@ -1,4 +1,5 @@
-﻿import { normalizeEmail, makeCode, makeChallenge, sendOtpEmail, assertRateLimit } from "./_otp.js";
+﻿import { createClient } from "@supabase/supabase-js";
+import { normalizeEmail, makeCode, makeChallenge, sendOtpEmail, assertRateLimit } from "./_otp.js";
 
 function sameOrigin(req) {
   const origin = req.headers?.origin;
@@ -22,6 +23,20 @@ export default async function handler(req, res) {
     }
     await assertRateLimit(`send:${purpose}:${normalized}`, 5, 10 * 60 * 1000);
     await assertRateLimit(`send-ip:${purpose}:${req.headers?.["x-forwarded-for"] || "unknown"}`, 20, 10 * 60 * 1000);
+
+    if (purpose === "signup") {
+      const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+      const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      if (url && key) {
+        const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+        const { data: list, error: listError } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 });
+        if (listError) throw listError;
+        const existing = (list?.users || []).find((u) => normalizeEmail(u.email) === normalized);
+        if (existing) {
+          return res.status(409).json({ error: "An account with this email already exists. Sign in or reset your password." });
+        }
+      }
+    }
     const code = makeCode();
     const challenge = await makeChallenge(normalized, purpose, code);
     await sendOtpEmail({ email: normalized, code, purpose });

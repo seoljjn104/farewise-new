@@ -47,20 +47,7 @@ export default async function handler(req, res) {
     const existing = (list?.users || []).find((u) => normalizeEmail(u.email) === normalized);
 
     if (existing) {
-      const { error: updateError } = await admin.auth.admin.updateUserById(existing.id, {
-        password: String(password),
-        email_confirm: true,
-        user_metadata: {
-          ...(existing.user_metadata || {}),
-          first_name: first,
-          middle_name: middle || null,
-          last_name: last,
-          full_name: fullName,
-          email_verified_via_otp: true,
-        },
-      });
-      if (updateError) throw updateError;
-      return res.status(200).json({ ok: true, mode: "existing" });
+      return res.status(409).json({ error: "An account with this email already exists. Sign in or reset your password." });
     }
 
     const { error: createError } = await admin.auth.admin.createUser({
