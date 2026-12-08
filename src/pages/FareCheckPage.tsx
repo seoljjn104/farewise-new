@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { computeFare, DEFAULT_TARIFFS, formatPeso, round2 } from "../lib/fare";
 import { reverseGeocode, routeOsrm, searchPlaces } from "../lib/geo";
 import type { FareBreakdown, LatLng, PassengerType, Place, SavedPlace, Tariff, Trip, User, VehicleType } from "../lib/types";
