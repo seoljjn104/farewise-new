@@ -1,0 +1,29 @@
+﻿# FareWise Metro Cebu
+
+> FareWise Metro Cebu is a web tool that helps commuters estimate official jeepney fares and plan commute budgets in Metro Cebu.
+
+## What FareWise does
+- Calculates estimated jeepney fares using road distance and published LTFRB fare matrix rates.
+- Supports Traditional and Modern (e-jeep) jeepney fare types.
+- Applies the 20% fare discount for eligible students, senior citizens, and persons with disabilities (PWDs).
+- Lets users plan a route by searching places, using their location, or picking points on the map.
+- Includes a commute budget planner and trip log (account sign-in required to save data).
+
+## Coverage
+- Metro Cebu, including Cebu City, Mandaue, Lapu-Lapu, Consolacion, and Talisay (route search and map coverage may vary by location).
+
+## Important limitations
+- Fare estimates are based on road-distance routing and LTFRB matrix rules configured in the app.
+- Actual jeepney routes, traffic detours, and official fare board postings may differ.
+- FareWise is an independent commuter tool and is not affiliated with LTFRB or any government agency.
+- Users should verify fares against the latest official LTFRB fare matrix or fare board.
+
+## Public pages
+- / (Fare Check): Calculate an estimated jeepney fare for a Metro Cebu trip.
+- /fare-check: Fare calculator and route planner.
+- /faq: Fare FAQ, tariff reference, discounts, routing, and budget questions.
+- /budget: Budget planner (sign-in required to save).
+- /trips: Trip log (sign-in required to save).
+
+## Contact / source
+- Website: https://farewise-new.vercel.app/

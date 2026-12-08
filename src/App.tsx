@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_TARIFFS, formatPeso, round2 } from "./lib/fare";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import type { AppState, Budget, PassengerType, Tariff, Trip, User, VehicleType } from "./lib/types";
@@ -12,17 +12,47 @@ const TripLogPage = lazy(() => import("./pages/TripLogPage").then((mod) => ({ de
 const FAQPage = lazy(() => import("./pages/FAQPage").then((mod) => ({ default: mod.FAQPage })));
 import { OTPVerify } from "./components/auth/OTPVerify";
 import { ForgotPassword } from "./components/auth/ForgotPassword";
+import { ResetPassword } from "./components/auth/ResetPassword";
 
 const STORAGE_KEY = "farewise_v2";
 const PAGE_FROM_PATH: Record<string, NavId> = { "/": "fare-check", "/fare-check": "fare-check", "/budget": "budget-planner", "/trips": "trip-log", "/faq": "faq" };
 const PATH_FROM_PAGE: Record<string, string> = { "fare-check": "/", "budget-planner": "/budget", "trip-log": "/trips", "faq": "/faq" };
 
 const PAGE_TITLES: Record<NavId, string> = {
-  "fare-check": "Fare Check — FareWise",
-  "budget-planner": "Budget Planner — FareWise",
-  "trip-log": "Trip Log — FareWise",
-  "faq": "Fare FAQ — FareWise",
+  "fare-check": "Jeepney Fare Calculator | FareWise Metro Cebu",
+  "budget-planner": "Budget Planner | FareWise Metro Cebu",
+  "trip-log": "Trip Log | FareWise Metro Cebu",
+  "faq": "Fare FAQ & Tariff Reference | FareWise Metro Cebu",
 };
+
+const PAGE_DESCRIPTIONS: Record<NavId, string> = {
+  "fare-check": "Estimate official jeepney fares in Metro Cebu using road distance and LTFRB rates. Check fares, apply discounts, and plan your commute budget.",
+  "budget-planner": "Plan your Metro Cebu commute budget. Set a fare allowance and track spending from logged jeepney trips.",
+  "trip-log": "Review logged jeepney trips in Metro Cebu and compare official estimated fares with what you actually paid.",
+  "faq": "Answers about Metro Cebu jeepney fares, LTFRB tariff rates, student/senior/PWD discounts, routing, and how FareWise calculates estimates.",
+};
+
+const CANONICAL_BASE = "https://farewise-new.vercel.app";
+
+function applyPageMeta(page: NavId) {
+  const title = PAGE_TITLES[page];
+  const description = PAGE_DESCRIPTIONS[page];
+  const path = PATH_FROM_PAGE[page] ?? "/";
+  const url = `${CANONICAL_BASE}${path === "/" ? "/" : path}`;
+  const robots = PROTECTED_PAGES.includes(page) ? "noindex,follow" : "index,follow,max-image-preview:large";
+  document.title = title;
+  const setMeta = (selector, attr, value) => { const el = document.querySelector(selector); if (el) el.setAttribute(attr, value); };
+  setMeta('meta[name="description"]', 'content', description);
+  setMeta('meta[name="robots"]', 'content', robots);
+  setMeta('meta[name="googlebot"]', 'content', robots);
+  setMeta('meta[property="og:title"]', 'content', title);
+  setMeta('meta[property="og:description"]', 'content', description);
+  setMeta('meta[property="og:url"]', 'content', url);
+  setMeta('meta[name="twitter:title"]', 'content', title);
+  setMeta('meta[name="twitter:description"]', 'content', description);
+  const canonical = document.querySelector('link[rel="canonical"]');
+  if (canonical) canonical.setAttribute('href', url);
+}
 
 // Pages that require a signed-in user.
 const PROTECTED_PAGES: NavId[] = ["budget-planner", "trip-log"];
@@ -92,9 +122,10 @@ export default function App() {
   const saved = loadState();
   const [user, setUser] = useState<User | null>(null);
   const [authUserId, setAuthUserId] = useState<string | null>(null);
-  const [authPage, setAuthPage] = useState<"login" | "forgot" | "otp" | null>(null);
+  const [authPage, setAuthPage] = useState<"login" | "forgot" | "otp" | "reset-password" | null>(null);
   const [otpEmail, setOtpEmail] = useState("");
   const [otpPurpose, setOtpPurpose] = useState<"signup" | "email">("email");
+  const [pendingPasswordReset, setPendingPasswordReset] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup" | "forgot">("login");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -163,9 +194,17 @@ export default function App() {
     localStorage.setItem("farewise_theme", theme);
   }, [theme]);
   useEffect(() => {
-    const onPop = () => setActivePage(PAGE_FROM_PATH[window.location.pathname] ?? "fare-check");
+    const onPop = () => {
+      const p = PAGE_FROM_PATH[window.location.pathname] ?? "fare-check";
+      setActivePage(p);
+      applyPageMeta(p);
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    applyPageMeta(activePage);
   }, []);
 
   useEffect(() => {
@@ -187,7 +226,7 @@ export default function App() {
       return;
     }
     if (window.location.pathname !== path) window.history.pushState({}, "", path);
-    document.title = PAGE_TITLES[id];
+    applyPageMeta(id);
     setActivePage(id);
     setSidebarOpen(false);
   }
@@ -283,11 +322,15 @@ export default function App() {
 
 
   // --- OTP verification result ---
-  const handleOtpVerified = useCallback((code: string) => {
+  const handleOtpVerified = useCallback((_code: string) => {
+    if (pendingPasswordReset) {
+      setAuthPage("reset-password");
+      return;
+    }
     setAuthPage(null);
     setShowAuth(false);
     setAuthNotice("Verified. You're signed in.");
-  }, []);
+  }, [pendingPasswordReset]);
 
   return (
     <div className="app app-no-sidebar">
@@ -303,8 +346,15 @@ export default function App() {
       )}
       {authPage === "forgot" && (
         <ForgotPassword
-          onOtpSent={(email) => { setOtpEmail(email); setOtpPurpose("email"); setAuthPage("otp"); }}
-          onBackToLogin={() => { setAuthPage(null); setShowAuth(true); setAuthMode("login"); }}
+          onOtpSent={(email) => { setOtpEmail(email); setOtpPurpose("email"); setPendingPasswordReset(true); setAuthPage("otp"); }}
+          onBackToLogin={() => { setAuthPage(null); setShowAuth(true); setAuthMode("login"); setPendingPasswordReset(false); }}
+        />
+      )}
+      {authPage === "reset-password" && (
+        <ResetPassword
+          email={otpEmail}
+          onDone={() => { setAuthPage(null); setPendingPasswordReset(false); setAuthNotice("Password updated. You're signed in."); setShowAuth(false); }}
+          onBackToLogin={() => { setAuthPage(null); setPendingPasswordReset(false); setShowAuth(true); setAuthMode("login"); }}
         />
       )}
 
@@ -327,7 +377,7 @@ export default function App() {
             }}
           />
           <Sidebar active={activePage} open={sidebarOpen} tripCount={trips.length} onNavigate={navigateTo} onClose={() => setSidebarOpen(false)} />
-          <div id="main-content" className={"app-main " + (sidebarOpen ? "drawer-open " : "") + (activePage === "fare-check" ? "no-scroll-page" : "")}>
+          <main id="main-content" className={"app-main " + (sidebarOpen ? "drawer-open " : "") + (activePage === "fare-check" ? "no-scroll-page" : "")} tabIndex={-1}>
             <Suspense fallback={
               <div className="page-wrap" style={{ minHeight: 400, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12 }}>
                 <div className="skel-line skel-lg" style={{ width: "60%" }} />
@@ -400,12 +450,44 @@ export default function App() {
               <FAQPage tariffs={tariffs} />
             )}
               </Suspense>
-          </div>
+          </main>
+
+          {activePage !== "fare-check" && (
+            <footer className="site-footer" aria-label="Site footer">
+              <div className="site-footer-inner">
+                <div className="site-footer-brand">
+                  <div className="site-footer-name">FareWise Metro Cebu</div>
+                  <p className="site-footer-tagline">A commuter tool for estimating jeepney fares and planning fare budgets in Metro Cebu.</p>
+                </div>
+                <nav className="site-footer-nav" aria-label="Footer navigation">
+                  <div className="site-footer-col">
+                    <div className="site-footer-heading">Tools</div>
+                    <a className="site-footer-link" href="/" onClick={(e) => { e.preventDefault(); navigateTo("fare-check"); }}>Fare Check</a>
+                    <a className="site-footer-link" href="/budget" onClick={(e) => { e.preventDefault(); navigateTo("budget-planner"); }}>Budget Planner</a>
+                    <a className="site-footer-link" href="/trips" onClick={(e) => { e.preventDefault(); navigateTo("trip-log"); }}>Trip Log</a>
+                    <a className="site-footer-link" href="/faq" onClick={(e) => { e.preventDefault(); navigateTo("faq"); }}>Fare FAQ</a>
+                  </div>
+                  <div className="site-footer-col">
+                    <div className="site-footer-heading">Coverage</div>
+                    <p className="site-footer-text">Cebu City, Mandaue, Lapu-Lapu, Consolacion, and Talisay.</p>
+                  </div>
+                  <div className="site-footer-col">
+                    <div className="site-footer-heading">About</div>
+                    <p className="site-footer-text">FareWise uses road distance and LTFRB fare matrix rates configured in the app. It is an independent tool and is not affiliated with LTFRB or any government agency.</p>
+                  </div>
+                </nav>
+              </div>
+              <div className="site-footer-bottom">
+                <p className="site-footer-disclaimer">Fare estimates are for guidance only. Actual fares may vary by route, traffic detours, or official fare board updates. Verify with the latest LTFRB fare matrix.</p>
+                <p className="site-footer-copy">© {new Date().getFullYear()} FareWise Metro Cebu</p>
+              </div>
+            </footer>
+          )}
 
           {/* Auth modal (login / signup / forgot email entry) */}
           {showAuth && (
             <div className="auth-overlay" role="dialog" aria-modal="true">
-              <div className="auth-backdrop" onClick={() => setShowAuth(false)} />
+              <button type="button" className="auth-backdrop" aria-label="Close dialog" onClick={() => setShowAuth(false)} />
               <div className="auth-shell">
                 <div className="auth-brand"><span className="auth-brand-mark">FW</span><span className="auth-brand-name">FareWise</span></div>
                 <div className="auth-card">
@@ -414,7 +496,7 @@ export default function App() {
                       if (authMode === "forgot") { setAuthMode("login"); setAuthNotice(""); }
                       else setShowAuth(false);
                     }} aria-label="Back">
-                      ← Back
+                      â† Back
                     </button>
                     <button type="button" className="auth-close-btn" onClick={() => setShowAuth(false)} aria-label="Close">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
@@ -427,7 +509,7 @@ export default function App() {
                   <form onSubmit={handleLogin} className="auth-form">
                     <div className="auth-field"><label htmlFor="auth-email">Email <span className="auth-req">*</span></label><div className="auth-input-wrap"><span className="auth-input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></span><input id="auth-email" type="email" value={authEmail} onChange={(e) => setAuthEmail(e.target.value)} placeholder="you@example.com" /></div></div>
                     <div className="auth-field"><label htmlFor="auth-pass">Password <span className="auth-req">*</span></label><div className="auth-input-wrap"><span className="auth-input-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><input id="auth-pass" type="password" value={authPassword} onChange={(e) => setAuthPassword(e.target.value)} placeholder="Enter your password" /></div></div>
-                    <div className="auth-row"><button type="button" className="auth-link" onClick={() => { setAuthPage("forgot"); setAuthNotice(""); setShowAuth(false); }}>Forgot password?</button></div>
+                    <div className="auth-row"><button type="button" className="auth-link" onClick={() => { setPendingPasswordReset(true); setAuthPage("forgot"); setAuthNotice(""); setShowAuth(false); }}>Forgot password?</button></div>
                     {authNotice && <div className="auth-notice">{authNotice}</div>}
                     <button type="submit" className="auth-submit">{authMode === "login" ? "Sign in" : "Create account"}</button>
                     <p className="auth-helper">
@@ -445,3 +527,9 @@ export default function App() {
     </div>
   );
 }
+
+
+
+
+
+

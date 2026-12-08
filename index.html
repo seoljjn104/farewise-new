@@ -4,14 +4,82 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0f766e" />
-    <title>FareWise Metro Cebu</title>
-    <meta name="description" content="Compute official jeepney fares and plan your commute budget in Metro Cebu." />
+    <title>FareWise Metro Cebu | Jeepney Fare Calculator & Commute Budget Planner</title>
+    <meta name="description" content="Estimate official jeepney fares in Metro Cebu using road distance and LTFRB rates. Check fares, apply student/senior/PWD discounts, and plan your commute budget." />
+    <meta name="robots" content="index,follow,max-image-preview:large" />
+    <meta name="googlebot" content="index,follow,max-image-preview:large" />
+    <link rel="canonical" href="https://farewise-new.vercel.app/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FareWise Metro Cebu" />
+    <meta property="og:title" content="FareWise Metro Cebu | Jeepney Fare Calculator & Commute Budget Planner" />
+    <meta property="og:description" content="Estimate official jeepney fares in Metro Cebu using road distance and LTFRB rates. Includes 20% student, senior, and PWD discount calculations." />
+    <meta property="og:url" content="https://farewise-new.vercel.app/" />
+    <meta property="og:locale" content="en_PH" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="FareWise Metro Cebu | Jeepney Fare Calculator & Commute Budget Planner" />
+    <meta name="twitter:description" content="Estimate official jeepney fares in Metro Cebu using road distance and LTFRB rates. Plan trips and commute budgets." />
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,400&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://farewise-new.vercel.app/#website",
+            "url": "https://farewise-new.vercel.app/",
+            "name": "FareWise Metro Cebu",
+            "description": "A Metro Cebu commute tool for estimating jeepney fares and planning fare budgets.",
+            "inLanguage": "en-PH"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://farewise-new.vercel.app/#app",
+            "name": "FareWise Metro Cebu",
+            "url": "https://farewise-new.vercel.app/",
+            "applicationCategory": "TravelApplication",
+            "operatingSystem": "Web",
+            "description": "FareWise estimates jeepney fares in Metro Cebu using road distance and LTFRB fare matrix rates, including 20% discounts for eligible students, senior citizens, and PWDs.",
+            "isAccessibleForFree": true,
+            "areaServed": {
+              "@type": "AdministrativeArea",
+              "name": "Metro Cebu, Philippines"
+            },
+            "featureList": [
+              "Jeepney fare estimation using road distance",
+              "LTFRB fare matrix-based calculation",
+              "Student, senior, and PWD 20% discount calculation",
+              "Route search and map-based trip planning",
+              "Commute budget planner",
+              "Trip fare log"
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div style="max-width:960px;margin:0 auto;padding:24px 16px;font-family:system-ui,-apple-system,sans-serif;color:#1a2321;">
+        <p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#0f766e;">Metro Cebu jeepney fares</p>
+        <h1 style="margin:0 0 12px;font-size:2rem;line-height:1.15;">Know your fare before you ride.</h1>
+        <p style="margin:0 0 16px;max-width:62ch;line-height:1.7;color:#5c6b68;">FareWise estimates jeepney fares in Metro Cebu using road distance and published LTFRB fare matrix rates. Choose your route, check the fare, and plan your commute budget.</p>
+        <p style="margin:0;color:#5c6b68;">Loading FareWise…</p>
+      </div>
+    </div>
+    <noscript>
+      <main style="max-width:720px;margin:40px auto;padding:0 16px;font-family:system-ui,sans-serif;line-height:1.6;">
+        <h1>FareWise Metro Cebu</h1>
+        <p>FareWise Metro Cebu helps commuters estimate jeepney fares in Metro Cebu using road distance and LTFRB fare matrix rates. It supports traditional and modern jeepneys and applies 20% discounts for eligible students, senior citizens, and PWDs.</p>
+        <p>JavaScript is required to use the interactive fare calculator, map, budget planner, and trip log.</p>
+        <p><a href="/faq">View fare FAQ</a></p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

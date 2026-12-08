@@ -232,8 +232,35 @@ export function FareCheckPage({ user, tariffs, onLogTrip }: Props) {
     if (selectedRoute && rideOnStop && stop) void autoFillFromStops(rideOnStop, stop);
   }
 
+  function handleStartFareCheck() {
+    setDesktopPanelOpen(true);
+    setSheetSnap("expanded");
+    setActivePick("origin");
+    window.setTimeout(() => {
+      const input = document.querySelector('.place-input.active input[aria-label="Origin"], input[aria-label="Origin"]') as HTMLInputElement | null;
+      input?.focus({ preventScroll: false });
+      input?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 140);
+  }
+
   return (
     <div className="fare-check">
+      <section className="fare-hero" aria-label="FareWise introduction">
+        <div className="fare-hero-inner">
+          <div className="fare-hero-copy">
+            <p className="fare-hero-kicker">Metro Cebu jeepney fares</p>
+            <h1 className="fare-hero-title">Know your fare before you ride.</h1>
+            <p className="fare-hero-sub">FareWise estimates jeepney fares in Metro Cebu using road distance and published LTFRB fare matrix rates. Pick your route, check the fare, and plan your commute budget.</p>
+          </div>
+          <div className="fare-hero-actions">
+            <button type="button" className="hero-primary-btn" onClick={handleStartFareCheck}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              Calculate a fare
+            </button>
+            <a className="hero-secondary-link" href="/faq" onClick={(e) => { e.preventDefault(); window.history.pushState({}, "", "/faq"); window.dispatchEvent(new PopStateEvent("popstate")); }}>See fare rates &amp; FAQ</a>
+          </div>
+        </div>
+      </section>
       <div className="fare-check-top">
         <FareBanner
           total={breakdown?.total ?? null}
@@ -397,6 +424,32 @@ export function FareCheckPage({ user, tariffs, onLogTrip }: Props) {
           </BottomSheet>
         </div>
       </div>
+
+      <section className="fare-about" aria-labelledby="about-farewise-heading">
+        <div className="fare-about-grid">
+          <article className="fare-about-card">
+            <div className="fare-about-label">What it is</div>
+            <h2 id="about-farewise-heading">FareWise Metro Cebu</h2>
+            <p>FareWise is a commuter tool for Metro Cebu. It helps you estimate jeepney fares and understand how much a trip may cost before you ride.</p>
+          </article>
+          <article className="fare-about-card">
+            <div className="fare-about-label">How it works</div>
+            <h2>Distance + LTFRB rates</h2>
+            <p>Choose an origin and destination on the map or by search. FareWise estimates road distance, then applies the selected jeepney fare matrix and any eligible discount.</p>
+          </article>
+          <article className="fare-about-card">
+            <div className="fare-about-label">What you need</div>
+            <h2>Route and passenger type</h2>
+            <p>Enter where you're coming from and where you're going. Select Traditional or Modern jeepney, then choose Regular, Student, Senior, or PWD passenger type.</p>
+          </article>
+          <article className="fare-about-card">
+            <div className="fare-about-label">Good to know</div>
+            <h2>Estimate, not an official receipt</h2>
+            <p>FareWise is an independent tool and is not affiliated with LTFRB. Actual fares can differ due to route changes, detours, or updated fare boards. Verify with the latest official LTFRB matrix.</p>
+          </article>
+        </div>
+        <p className="fare-about-disclaimer">Coverage includes Metro Cebu areas such as Cebu City, Mandaue, Lapu-Lapu, Consolacion, and Talisay. Map and place results depend on available OpenStreetMap and routing data.</p>
+      </section>
     </div>
   );
 }

@@ -27,6 +27,11 @@ export function FAQPage({ tariffs }: Props) {
 
   return (
     <div className="page-wrap">
+      <header className="page-hero">
+        <p className="page-kicker">Help &amp; reference</p>
+        <h1 className="page-title">Fare FAQ and tariff reference</h1>
+        <p className="page-sub">Answers about jeepney fares, discounts, routing, and how FareWise estimates trips in Metro Cebu. Need an estimate now? <a href="/" onClick={(e) => { e.preventDefault(); window.history.pushState({}, "", "/"); window.dispatchEvent(new PopStateEvent("popstate")); }}>Open the fare calculator</a>.</p>
+      </header>
       <div className="faq-ref-grid">
         {(Object.keys(tariffs) as VehicleType[]).map((key) => {
           const t = tariffs[key];

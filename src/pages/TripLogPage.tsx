@@ -50,6 +50,11 @@ export function TripLogPage({ user, trips, tripQuery, setTripQuery, tripFilter, 
 
   return (
     <div className="page-wrap">
+      <header className="page-hero">
+        <p className="page-kicker">Trip history</p>
+        <h1 className="page-title">Trip Log</h1>
+        <p className="page-sub">Review logged trips and compare the official estimated fare with what you actually paid.</p>
+      </header>
       {!user && (
         <div className="signin-banner">
           <div>

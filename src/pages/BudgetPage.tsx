@@ -67,6 +67,11 @@ export function BudgetPage({ user, authUserId, budget, setBudget, trips, tariffs
 
   return (
     <div className="page-wrap">
+      <header className="page-hero">
+        <p className="page-kicker">Commute planning</p>
+        <h1 className="page-title">Budget Planner</h1>
+        <p className="page-sub">Set a fare allowance, track spending from logged trips, and see how much budget you have left.</p>
+      </header>
       {!user && (
         <div className="signin-banner">
           <div>
