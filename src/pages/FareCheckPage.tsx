@@ -424,7 +424,7 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
 
               <div className="desktop-step-label desktop-label-route" aria-hidden="true">Jeepney route</div>
               <div className="desktop-block-route"><RouteSelector
-                routes={MANDAUE_NORTH_ROUTES}
+                routes={ALL_ROUTES}
                 selected={selectedRoute}
                 rideOnStop={rideOnStop}
                 dropOffStop={dropOffStop}
