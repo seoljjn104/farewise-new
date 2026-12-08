@@ -1,11 +1,18 @@
 ﻿import { createClient } from "@supabase/supabase-js";
-import { normalizeEmail, verifyProof } from "./_otp.js";
+import { normalizeEmail, verifyProof, assertRateLimit } from "./_otp.js";
+
+function sameOrigin(req) {
+  const origin = req.headers?.origin;
+  const host = req.headers?.["x-forwarded-host"] || req.headers?.host;
+  if (!origin || !host) return true;
+  try { return new URL(origin).host === host; } catch { return false; }
+}
 
 function getAdmin() {
   const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) {
-    const err = new Error("Password reset is not configured on the server (missing Supabase service role settings).");
+    const err = new Error("Password reset is not configured on the server.");
     err.statusCode = 500;
     throw err;
   }
@@ -14,11 +21,14 @@ function getAdmin() {
 
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  if (!sameOrigin(req)) return res.status(403).json({ error: "Forbidden." });
   try {
     const { email, password, proof } = req.body || {};
     const normalized = normalizeEmail(email);
     if (!normalized || !password || !proof) return res.status(400).json({ error: "Missing reset data." });
-    if (String(password).length < 8) return res.status(400).json({ error: "Password must be at least 8 characters." });
+    if (String(password).length < 8 || String(password).length > 128) return res.status(400).json({ error: "Password must be 8-128 characters." });
+    assertRateLimit(`reset:${normalized}`, 10);
+
     const payload = verifyProof(proof, normalized, "reset");
     if (!payload) return res.status(400).json({ error: "Reset verification expired or invalid. Please try again." });
 
@@ -33,6 +43,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({ ok: true });
   } catch (err) {
-    return res.status(err.statusCode || 500).json({ error: err.message || "Could not reset password." });
+    const status = err.statusCode || 500;
+    return res.status(status).json({ error: status === 500 ? "Could not reset password." : (err.message || "Could not reset password.") });
   }
 }

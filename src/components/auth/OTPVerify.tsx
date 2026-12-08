@@ -66,7 +66,8 @@ export function OTPVerify(props: {
         setSignupSuccess(true);
         return;
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.challenge) setChallenge(err.challenge);
       setError(err instanceof Error ? err.message : "Invalid or expired code. Request a new one.");
       setCode("");
       inputs.current[0]?.focus();

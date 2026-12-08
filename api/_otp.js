@@ -2,17 +2,53 @@
 import nodemailer from "nodemailer";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
+const WINDOW_MS = 10 * 60 * 1000;
+const MAX_SENDS_PER_WINDOW = 5;
+const MAX_VERIFY_ATTEMPTS = 8;
+
+// Best-effort in-memory rate limit (serverless instances are ephemeral).
+const buckets = globalThis.__farewiseOtpBuckets || new Map();
+globalThis.__farewiseOtpBuckets = buckets;
 
 function getSecret() {
-  return process.env.OTP_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_URL || "farewise-dev-otp-secret-change-me";
+  const secret = process.env.OTP_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!secret) {
+    const err = new Error("OTP service is not configured.");
+    err.statusCode = 500;
+    throw err;
+  }
+  return secret;
 }
+
+function bucket(key) {
+  const now = Date.now();
+  const entry = buckets.get(key);
+  if (!entry || entry.resetAt <= now) {
+    const fresh = { count: 0, resetAt: now + WINDOW_MS };
+    buckets.set(key, fresh);
+    return fresh;
+  }
+  return entry;
+}
+
+export function assertRateLimit(key, max = MAX_SENDS_PER_WINDOW) {
+  const entry = bucket(key);
+  if (entry.count >= max) {
+    const err = new Error("Too many attempts. Please wait a few minutes and try again.");
+    err.statusCode = 429;
+    throw err;
+  }
+  entry.count += 1;
+}
+
+export const LIMITS = { MAX_SENDS_PER_WINDOW, MAX_VERIFY_ATTEMPTS };
 
 export function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
 }
 
 export function makeCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 export function signPayload(payload) {
@@ -46,7 +82,7 @@ function getTransport() {
   const user = process.env.GMAIL_USER || process.env.SMTP_USER;
   const pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS;
   if (!user || !pass) {
-    const err = new Error("OTP email service is not configured (missing GMAIL_USER / GMAIL_APP_PASSWORD).");
+    const err = new Error("OTP email service is not configured.");
     err.statusCode = 500;
     throw err;
   }
@@ -82,7 +118,14 @@ export async function sendOtpEmail({ email, code, purpose }) {
 
 export function makeChallenge(email, purpose, code) {
   const exp = Date.now() + CODE_TTL_MS;
-  return signPayload({ email: normalizeEmail(email), purpose, codeHash: hashCode(email, purpose, code, exp), exp });
+  return signPayload({
+    email: normalizeEmail(email),
+    purpose,
+    codeHash: hashCode(email, purpose, code, exp),
+    exp,
+    attempts: 0,
+    maxAttempts: MAX_VERIFY_ATTEMPTS,
+  });
 }
 
 export function verifyChallenge(token, email, purpose, code) {
@@ -90,8 +133,14 @@ export function verifyChallenge(token, email, purpose, code) {
   if (!payload) return { ok: false, error: "Code expired or invalid. Request a new one." };
   if (payload.purpose !== purpose) return { ok: false, error: "Invalid verification request." };
   if (normalizeEmail(payload.email) !== normalizeEmail(email)) return { ok: false, error: "Email does not match the verification request." };
+  const attempts = Number(payload.attempts || 0);
+  const maxAttempts = Number(payload.maxAttempts || MAX_VERIFY_ATTEMPTS);
+  if (attempts >= maxAttempts) return { ok: false, error: "Too many invalid attempts. Request a new code." };
   const expected = hashCode(email, purpose, String(code || "").trim(), payload.exp);
-  if (payload.codeHash !== expected) return { ok: false, error: "Invalid code. Please try again." };
+  if (payload.codeHash !== expected) {
+    const nextChallenge = signPayload({ ...payload, attempts: attempts + 1 });
+    return { ok: false, error: "Invalid code. Please try again.", challenge: nextChallenge };
+  }
   return { ok: true, payload };
 }
 
