@@ -2403,7 +2403,21 @@ button.auth-backdrop {
   line-height: 1.5;
 }
 @media (max-width: 640px) {
-  .auth-name-grid { grid-template-columns: 1fr; gap: 12px; }
-  .auth-card--compact { padding: 20px 18px; }
-  .auth-form--signup { gap: 12px; margin-top: 16px; }
+  .auth-shell--compact { gap: 10px; width: min(100%, 480px); }
+  .auth-shell--compact .auth-brand-mark { width: 34px; height: 34px; font-size: 0.95rem; }
+  .auth-shell--compact .auth-brand-name { font-size: 1.2rem; }
+  .auth-card--compact { padding: 16px 16px 14px; }
+  .auth-card--compact .auth-card-top { margin-bottom: 6px; }
+  .auth-card--compact .auth-card-head h2 { font-size: 1.35rem; }
+  .auth-card--compact .auth-card-head p { margin-top: 4px; font-size: 12px; line-height: 1.45; }
+  .auth-form--signup { gap: 10px; margin-top: 12px; }
+  .auth-name-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .auth-name-grid .auth-field:nth-child(3) { grid-column: span 2; }
+  .auth-card--compact .auth-field label { font-size: 12px; margin-bottom: 5px; }
+  .auth-card--compact .auth-input-wrap input { min-height: 42px; font-size: 16px; padding-top: 8px; padding-bottom: 8px; }
+  .auth-card--compact .auth-input-wrap--plain input { padding-left: 12px; }
+  .auth-card--compact .auth-field-hint { margin-top: 4px; font-size: 10px; line-height: 1.35; }
+  .auth-card--compact .auth-submit { min-height: 42px; margin-top: 2px; }
+  .auth-card--compact .auth-helper { margin-top: 4px; font-size: 13px; }
+  .auth-card--compact .auth-notice { padding: 10px 12px; font-size: 12px; }
 }
