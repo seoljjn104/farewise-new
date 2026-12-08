@@ -1,4 +1,4 @@
-﻿import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_TARIFFS, formatPeso, round2 } from "./lib/fare";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import type { AppState, Budget, PassengerType, Tariff, Trip, User, VehicleType } from "./lib/types";
@@ -180,6 +180,13 @@ export default function App() {
       setAuthUserId(u?.id ?? null);
       if (session?.user) {
         loadUserData(session.user.id);
+      } else {
+        const current = PAGE_FROM_PATH[window.location.pathname] ?? "fare-check";
+        if (PROTECTED_PAGES.includes(current)) {
+          setActivePage("fare-check");
+          window.history.replaceState({ page: "fare-check" }, "", PATH_FROM_PAGE["fare-check"] ?? "/");
+          applyPageMeta("fare-check");
+        }
       }
     });
     return () => { mounted = false; subscription.unsubscribe(); };
@@ -414,7 +421,7 @@ export default function App() {
           purpose={otpPurpose}
           challenge={otpChallenge}
           onVerified={(proof) => { void handleOtpVerified(proof); }}
-          onBackToLogin={() => { setAuthPage(null); setPendingSignup(null); setPendingPasswordReset(false); resetAuthFields(); navigateTo("home" as NavId); setShowAuth(true); setAuthMode("login"); }}
+          onBackToLogin={() => { setAuthPage(null); setPendingSignup(null); setPendingPasswordReset(false); resetAuthFields(); navigateTo("fare-check"); setShowAuth(true); setAuthMode("login"); }}
         />
       )}
       {authPage === "reset-password" && (
@@ -442,9 +449,9 @@ export default function App() {
               setUser(null);
               setTrips([]);
               setBudget({ period: "daily", amount: 150 });
-              setActivePageState("home");
-              window.history.pushState({ page: "home" }, "", PATH_FROM_PAGE["home"] ?? "/");
-              applyPageMeta("home");
+              setActivePage("fare-check");
+              window.history.pushState({}, "", PATH_FROM_PAGE["fare-check"]);
+              applyPageMeta("fare-check");
             }}
           />
           <Sidebar active={activePage} open={sidebarOpen} tripCount={trips.length} onNavigate={navigateTo} onClose={() => setSidebarOpen(false)} />
