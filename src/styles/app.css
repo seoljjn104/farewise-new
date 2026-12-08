@@ -1894,6 +1894,56 @@ a:hover { color: var(--teal-dark); }
   min-height: 0;
 }
 .controls-stack { display: flex; flex-direction: column; gap: 20px; }
+.desktop-step-label { display: none; }
+
+@media (min-width: 981px) {
+  .desktop-drawer .controls-stack { gap: 16px; }
+  .desktop-step-label {
+    display: inline-flex;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .desktop-drawer .block-title { font-size: 0.95rem; }
+  .desktop-drawer .block-sub { font-size: 12px; line-height: 1.6; }
+  .desktop-drawer .fare-details { border-top: 1px solid var(--line); padding-top: 16px; }
+  .desktop-drawer .route-selector { border-top: 1px solid var(--line); padding-top: 16px; }
+  .desktop-drawer .passenger-block { border-top: 1px solid var(--line); padding-top: 16px; }
+  .desktop-label-setup { order: 1; }
+  .desktop-block-setup { order: 2; }
+  .desktop-label-route { order: 3; }
+  .desktop-block-route { order: 4; }
+  .desktop-label-passenger { order: 5; }
+  .desktop-block-passenger { order: 6; }
+  .desktop-block-ride { order: 7; border-top: 1px solid var(--line); padding-top: 16px; }
+  .desktop-label-fare { order: 8; }
+  .desktop-block-fare { order: 9; }
+  .desktop-drawer .fare-source {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--line);
+    color: var(--ink-2);
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .desktop-drawer .inline-note {
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 981px) {
+  .desktop-drawer .controls-stack { gap: 18px; }
+  .desktop-drawer .block-title { font-size: 0.95rem; }
+  .desktop-drawer .block-sub { font-size: 12px; line-height: 1.6; }
+  .desktop-drawer .fare-details { border-top: 1px solid var(--line); padding-top: 16px; }
+  .desktop-drawer .route-selector { border-top: 1px solid var(--line); padding-top: 16px; }
+  .desktop-drawer .passenger-block { border-top: 1px solid var(--line); padding-top: 16px; }
+}
 @media (min-width: 981px) {
   .bottom-sheet { display: none !important; }
   .desktop-drawer .drawer-body { display: block; }

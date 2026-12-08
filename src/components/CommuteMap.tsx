@@ -130,7 +130,7 @@ export function CommuteMap(props: Props) {
       <div className="map-panel-top">
         <div className="map-panel-title-wrap">
           <div className="map-panel-title">Route map</div>
-          <div className="map-panel-sub">{props.activePick === "origin" ? "Tap map to place point A" : "Tap map to place point B"} · drag pins to adjust</div>
+          <div className="map-panel-sub">{props.origin && props.dest ? "Route ready · drag pins to adjust" : props.activePick === "origin" ? "Set point A on the map or search" : "Set point B on the map or search"} <span className="map-status-inline">· A {props.origin ? "set" : "not set"} / B {props.dest ? "set" : "not set"}</span></div>
         </div>
         <div className="map-active-pill"><span className={"mini-dot " + (props.activePick === "origin" ? "a" : "b")} />{props.activePick === "origin" ? "Setting Origin (A)" : "Setting Destination (B)"}</div>
       </div>
@@ -152,7 +152,7 @@ export function CommuteMap(props: Props) {
 
         <div className="map-mode-pill" aria-live="polite">
           <span className={"mini-dot " + (props.activePick === "origin" ? "a" : "b")} />
-          {props.origin && props.dest ? "Pins placed · drag to adjust" : (props.activePick === "origin" ? "Setting Origin (A)" : "Setting Destination (B)")}
+          {props.origin && props.dest ? "Route ready" : (props.activePick === "origin" ? "Setting Origin (A)" : "Setting Destination (B)")}
         </div>
 
         {props.loadingRoute && (

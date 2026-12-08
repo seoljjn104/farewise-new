@@ -77,8 +77,8 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
     <div className="planner-block route-selector">
       <div className="block-head">
         <div>
-          <div className="block-title">Route (optional)</div>
-          <div className="block-sub">Choose a jeepney or bus route, then pick where you'll ride on and drop off.</div>
+          <div className="block-title">Jeepney route & stops</div>
+          <div className="block-sub">Recommended. Pick a route, then choose where you'll get on and get off for a more realistic estimate.</div>
         </div>
         {selected && <button className="ghost-btn" onClick={() => onSelect(null)}>Clear</button>}
       </div>

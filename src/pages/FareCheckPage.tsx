@@ -329,7 +329,8 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
             )}
           >
             <div className="controls-stack">
-              <RoutePlanner
+              <div className="desktop-step-label desktop-label-setup" aria-hidden="true">Route setup</div>
+              <div className="desktop-block-setup"><RoutePlanner
                 origin={origin} dest={dest}
                 originQuery={originQuery} destQuery={destQuery}
                 originSug={originSug} destSug={destSug}
@@ -344,9 +345,10 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
                 onUseSaved={useSavedPlace}
                 onSavePreset={savePreset}
                 onSwap={swapPoints}
-              />
+              /></div>
 
-              <div className="planner-block" id="passenger-discount">
+              <div className="desktop-step-label desktop-label-passenger" aria-hidden="true">Passenger</div>
+              <div className="planner-block desktop-block-passenger" id="passenger-discount">
                 <div className="block-head">
                   <div>
                     <div className="block-title">Passenger & discount</div>
@@ -375,7 +377,8 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
                 </div>
               </div>
 
-              <RouteSelector
+              <div className="desktop-step-label desktop-label-route" aria-hidden="true">Jeepney route</div>
+              <div className="desktop-block-route"><RouteSelector
                 routes={MANDAUE_NORTH_ROUTES}
                 selected={selectedRoute}
                 rideOnStop={rideOnStop}
@@ -383,9 +386,9 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
                 onSelect={handleRouteSelect}
                 onRideOnChange={handleRideOnSelect}
                 onDropOffChange={handleDropOffSelect}
-              />
+              /></div>
 
-              <div className="planner-block">
+              <div className="planner-block desktop-block-ride">
                 <div className="block-head">
                   <div>
                     <div className="block-title">Ride details</div>
@@ -411,7 +414,8 @@ export function FareCheckPage({ user, tariffs, onLogTrip, budget, spent = 0, bud
                 {status ? <div className="inline-note" role="status">{status}</div> : error ? <div className="inline-note error" role="alert">{error}</div> : <div className="inline-note placeholder" aria-hidden="true">&nbsp;</div>}
               </div>
 
-              <div className="planner-block">
+              <div className="desktop-step-label desktop-label-fare" aria-hidden="true">Fare &amp; logging</div>
+              <div className="planner-block desktop-block-fare">
                 <FareSummaryCard
                   breakdown={breakdown}
                   tariffs={tariffs}
