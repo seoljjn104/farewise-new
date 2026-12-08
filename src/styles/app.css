@@ -1953,7 +1953,7 @@ a:hover { color: var(--teal-dark); }
   .workspace-map-first:has(.desktop-drawer.closed) .workspace-controls { display: flex; min-width: 0; }
   .workspace-map-first:has(.desktop-drawer.closed) .desktop-drawer { width: 100%; }
   .desktop-drawer.closed { align-self: stretch; display: flex; flex-direction: column; }
-  .drawer-collapsed-preview { padding: 0 22px 22px; flex: 1; display: flex; }
+  .drawer-collapsed-preview { padding: 16px 22px 22px; flex: 1; display: flex; }
   .drawer-collapsed-card { display: flex; flex-direction: column; gap: 18px; width: 100%; }
   .drawer-collapsed-tips { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); }
   .drawer-collapsed-tips-title { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
