@@ -57,18 +57,26 @@ export async function sendOtpEmail({ email, code, purpose }) {
       <p style="margin:0 0 16px;">Use this 6-digit code to ${action}:</p>
       <div style="font-size:32px;font-weight:700;letter-spacing:8px;padding:16px 20px;background:#f0efeb;border-radius:12px;display:inline-block;margin:0 0 16px;">${code}</div>
       <p style="margin:0 0 8px;color:#5c6b68;font-size:14px;">This code expires in 10 minutes.</p>
-      <p style="margin:0;color:#5c6b68;font-size:14px;">If you didn't request this, you can ignore this email.</p>
+      <p style="margin:0;color:#5c6b68;font-size:14px;">If you didn&apos;t request this, you can ignore this email.</p>
     </div>`;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [email], subject, html }),
+    body: JSON.stringify({ from, to: [email], subject, html, text: `Your FareWise verification code is ${code}. It expires in 10 minutes.` }),
   });
   if (!res.ok) {
-    const text = await res.text();
-    const err = new Error(`Failed to send OTP email (${res.status}).`);
-    err.statusCode = 502;
-    err.detail = text;
+    let detail = "";
+    try {
+      const data = await res.json();
+      detail = data?.message || data?.error || data?.name || "";
+    } catch {
+      detail = await res.text().catch(() => "");
+    }
+    const hint = res.status === 403
+      ? " Resend test mode only allows sending to your own Resend account email, or use a verified domain sender."
+      : "";
+    const err = new Error(`Failed to send OTP email (${res.status}). ${detail}${hint}`.trim());
+    err.statusCode = res.status === 422 || res.status === 400 ? 400 : 502;
     throw err;
   }
 }
