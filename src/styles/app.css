@@ -1946,6 +1946,7 @@ a:hover { color: var(--teal-dark); }
 }
 @media (min-width: 981px) {
   .bottom-sheet { display: none !important; }
+  .fare-check-top { display: none; }
   .desktop-drawer .drawer-body { display: block; }
   .desktop-drawer.closed .drawer-body { display: none; }
   .workspace-map-first:has(.desktop-drawer.closed) { align-items: stretch; }
@@ -2507,4 +2508,30 @@ button.auth-backdrop {
   .auth-card--compact .auth-submit { min-height: 42px; margin-top: 2px; }
   .auth-card--compact .auth-helper { margin-top: 4px; font-size: 13px; }
   .auth-card--compact .auth-notice { padding: 10px 12px; font-size: 12px; }
+}
+
+@media (min-width: 981px) {
+  .desktop-drawer .drawer-body { padding: 0 20px 20px; }
+  .desktop-drawer .controls-stack { gap: 20px; }
+  .desktop-drawer .block-head { margin-bottom: 14px; gap: 12px; }
+  .desktop-drawer .block-title { font-size: 0.92rem; letter-spacing: -0.01em; }
+  .desktop-drawer .block-sub { font-size: 12px; line-height: 1.65; margin-top: 5px; }
+  .desktop-drawer .planner-block { padding: 0; border: none; box-shadow: none; background: transparent; }
+  .desktop-drawer .route-selector { border-top: 1px solid var(--line); padding-top: 18px; }
+  .desktop-drawer .passenger-block { border-top: 1px solid var(--line); padding-top: 18px; }
+  .desktop-drawer .desktop-block-ride { padding-top: 18px; }
+  .desktop-drawer .fare-details { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 0; }
+  .desktop-drawer .route-filters { gap: 12px; margin-bottom: 14px; }
+  .desktop-drawer .stop-select-grid { gap: 12px; }
+  .desktop-drawer .ride-details-grid { gap: 12px; }
+  .desktop-drawer .passenger-row { gap: 8px; }
+  .desktop-drawer .passenger-chip { padding: 10px 12px; min-height: 44px; }
+  .desktop-drawer .field-label { margin-bottom: 6px; }
+  .desktop-drawer .inline-note { margin-top: 10px; line-height: 1.6; }
+  .desktop-drawer .fare-breakdown { gap: 10px; }
+  .desktop-drawer .fare-total-row { margin-top: 14px; padding-top: 14px; }
+  .desktop-drawer .route-list-virtual { height: 280px; }
+  .desktop-drawer .search-input { min-height: 44px; }
+  .desktop-drawer .fare-source { margin: 12px 0 0; padding: 12px 14px; }
+  .desktop-drawer .save-confirmed { margin-top: 12px; }
 }
