@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 
-export type Snap = "collapsed" | "half" | "expanded";
-const ORDER: Snap[] = ["collapsed", "half", "expanded"];
+export type Snap = "collapsed" | "half" | "expanded" | "free";
 
 function useIsMobile(breakpoint = 980) {
   const [mobile, setMobile] = useState(() => typeof window !== "undefined" ? window.innerWidth <= breakpoint : false);
@@ -15,11 +14,12 @@ function useIsMobile(breakpoint = 980) {
   return mobile;
 }
 
+function clamp(n: number, min: number, max: number) { return Math.max(min, Math.min(max, n)); }
+
 /**
- * Mobile 3-snap bottom sheet + desktop collapsible drawer.
- * - Mobile (<980px): draggable-feeling snap points (collapsed/half/expanded).
- * - Desktop: renders as a normal panel (always "expanded") with a collapse toggle.
- * Progressive disclosure: keeps secondary controls out of the way until needed.
+ * Mobile freely-draggable bottom sheet + desktop collapsible drawer.
+ * - Mobile (<980px): drag to any height (collapsed peek -> full). Quick buttons jump to map/full.
+ * - Desktop: renders as a normal panel with a collapse toggle.
  */
 export function BottomSheet(props: {
   title: string;
@@ -32,50 +32,81 @@ export function BottomSheet(props: {
   children: React.ReactNode;
 }) {
   const isMobile = useIsMobile(980);
-  const [internalSnap, setInternalSnap] = useState<Snap>("half");
-  const snap = props.snap ?? internalSnap;
-  const setSnap = (next: Snap | ((s: Snap) => Snap)) => {
-    const value = typeof next === "function" ? (next as (s: Snap) => Snap)(snap) : next;
-    if (props.onSnapChange) props.onSnapChange(value);
-    else setInternalSnap(value);
-  };
+  const [offsetPx, setOffsetPx] = useState<number | null>(null); // distance from top of viewport
   const startY = useRef<number | null>(null);
-  const startSnap = useRef<Snap>("half");
-  const [dragY, setDragY] = useState(0);
+  const startOffset = useRef<number>(0);
   const [dragging, setDragging] = useState(false);
+
+  const getBounds = () => {
+    const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+    const minTop = 64; // full view top
+    const maxTop = vh - 92; // collapsed peek
+    const halfTop = Math.round(vh * 0.48);
+    return { minTop, maxTop, halfTop };
+  };
+
+  const setSnap = (next: Snap) => {
+    const { minTop, maxTop, halfTop } = getBounds();
+    const map: Record<Snap, number> = {
+      expanded: minTop,
+      half: halfTop,
+      collapsed: maxTop,
+      free: offsetPx ?? halfTop,
+    };
+    setOffsetPx(clamp(map[next], minTop, maxTop));
+    props.onSnapChange?.(next);
+  };
+
+  // Sync controlled snap requests (e.g. open to expanded)
+  useEffect(() => {
+    if (!props.snap || props.snap === "free") return;
+    const { minTop, maxTop, halfTop } = getBounds();
+    const map: Record<Snap, number> = { expanded: minTop, half: halfTop, collapsed: maxTop, free: offsetPx ?? halfTop };
+    setOffsetPx(clamp(map[props.snap], minTop, maxTop));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.snap]);
+
+  // initialize
+  useEffect(() => {
+    if (offsetPx == null) {
+      const { maxTop } = getBounds();
+      setOffsetPx(maxTop);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const handler = (e: FocusEvent) => {
       const el = e.target as HTMLElement | null;
       if (!el) return;
       const sheet = document.getElementById("fare-sheet");
-      if (sheet && sheet.contains(el) && snap === "collapsed") setSnap("half");
+      const { maxTop, halfTop } = getBounds();
+      if (sheet && sheet.contains(el) && (offsetPx ?? maxTop) >= maxTop - 10) {
+        setOffsetPx(halfTop);
+        props.onSnapChange?.("half");
+      }
     };
     document.addEventListener("focusin", handler);
     return () => document.removeEventListener("focusin", handler);
-  }, [snap]);
+  }, [offsetPx, props]);
 
   function onPointerDown(e: React.PointerEvent) {
     startY.current = e.clientY;
-    startSnap.current = snap;
+    startOffset.current = offsetPx ?? getBounds().halfTop;
     setDragging(true);
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
   }
   function onPointerMove(e: React.PointerEvent) {
     if (startY.current == null) return;
-    setDragY(e.clientY - startY.current);
+    const dy = e.clientY - startY.current;
+    const { minTop, maxTop } = getBounds();
+    setOffsetPx(clamp(startOffset.current + dy, minTop, maxTop));
   }
   function onPointerUp() {
     if (startY.current == null) return;
-    const dy = dragY; // positive = dragged down, negative = dragged up
-    const threshold = 56;
-    let idx = ORDER.indexOf(startSnap.current);
-    if (dy < -threshold && idx < ORDER.length - 1) idx += 1; // drag up
-    if (dy > threshold && idx > 0) idx -= 1; // drag down
-    setSnap(ORDER[idx]);
     startY.current = null;
-    setDragY(0);
     setDragging(false);
+    props.onSnapChange?.("free");
   }
 
   if (!isMobile) {
@@ -101,31 +132,42 @@ export function BottomSheet(props: {
     );
   }
 
-  // For dragging we translate from the "expanded" anchor (top-locked). Collapsed/half use fixed heights.
-  const baseOffset = snap === "collapsed" ? "calc(100% - 92px)" : snap === "half" ? "calc(100% - 52dvh)" : "0px";
+  const { minTop, maxTop, halfTop } = getBounds();
+  const current = clamp(offsetPx ?? maxTop, minTop, maxTop);
+  const isMostlyFull = current <= minTop + 40;
+  const isMostlyCollapsed = current >= maxTop - 20;
 
   return (
     <section
       id="fare-sheet"
-      className={"bottom-sheet snap-" + snap + (dragging ? " dragging" : "")}
+      className={"bottom-sheet snap-free" + (dragging ? " dragging" : "")}
       aria-label={props.title}
-      style={dragging ? { transform: `translateY(clamp(0px, calc(${baseOffset} + ${dragY}px), calc(100% - 92px)))`, transition: "none" } : undefined}
+      style={{
+        top: `${current}px`,
+        bottom: 0,
+        height: "auto",
+        maxHeight: "none",
+        transform: "none",
+        borderRadius: "16px 16px 0 0",
+        transition: dragging ? "none" : "top 180ms ease",
+      }}
     >
       <div className="sheet-top">
         <div
           className="sheet-handle-area"
+          style={{ touchAction: "none" }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onPointerCancel={() => { startY.current = null; setDragY(0); setDragging(false); }}
+          onPointerCancel={() => { startY.current = null; setDragging(false); }}
         >
           <button
             type="button"
             className="sheet-handle-btn"
-            aria-label={snap === "expanded" ? "Collapse trip details" : "Expand trip details"}
-            aria-expanded={snap !== "collapsed"}
+            aria-label={isMostlyFull ? "Lower trip details" : "Expand trip details"}
+            aria-expanded={!isMostlyCollapsed}
             aria-controls="sheet-body"
-            onClick={() => setSnap((s) => (s === "collapsed" ? "half" : s === "half" ? "expanded" : "half"))}
+            onClick={() => setSnap(isMostlyCollapsed ? "half" : isMostlyFull ? "half" : "expanded")}
           >
             <span className="sheet-handle" />
           </button>
@@ -137,10 +179,10 @@ export function BottomSheet(props: {
             <button
               type="button"
               className="sheet-snap-toggle"
-              onClick={() => setSnap((s) => (s === "expanded" ? "half" : "expanded"))}
-              aria-label={snap === "expanded" ? "Show map view" : "Show full view"}
+              onClick={() => setSnap(isMostlyFull ? "half" : "expanded")}
+              aria-label={isMostlyFull ? "Show map view" : "Show full view"}
             >
-              {snap === "expanded" ? (
+              {isMostlyFull ? (
                 <>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                   <span>Map view</span>
@@ -155,7 +197,7 @@ export function BottomSheet(props: {
           </div>
         </div>
 
-        {props.headerExtra && snap !== "collapsed" && (
+        {props.headerExtra && !isMostlyCollapsed && (
           <div className="sheet-fare-summary" aria-label="Fare summary">
             {props.headerExtra}
           </div>
