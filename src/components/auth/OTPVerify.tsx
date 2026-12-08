@@ -7,7 +7,7 @@ export function OTPVerify(props: {
   email: string;
   purpose: OtpPurpose;
   challenge: string;
-  onVerified: (proof: string) => void;
+  onVerified: (proof: string) => Promise<"signup-success" | "ok" | void>;
   onBackToLogin: () => void;
   loading?: boolean;
 }) {
@@ -17,6 +17,7 @@ export function OTPVerify(props: {
   const [error, setError] = useState("");
   const [resending, setResending] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const [signupSuccess, setSignupSuccess] = useState(false);
   const inputs = useRef<Array<HTMLInputElement | null>>([]);
 
   const mask = (value: string) => value.replace(/\D/g, "").slice(0, CODE_LENGTH);
@@ -60,7 +61,11 @@ export function OTPVerify(props: {
     setError("");
     try {
       const res = await verifyOtpCode(email, purpose, code, challenge);
-      onVerified(res.proof);
+      const result = await onVerified(res.proof);
+      if (result === "signup-success") {
+        setSignupSuccess(true);
+        return;
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid or expired code. Request a new one.");
       setCode("");
@@ -98,52 +103,70 @@ export function OTPVerify(props: {
 
         <div className="auth-card auth-card--page">
           <div className="auth-card-head">
-            <h1 id="otp-heading">Enter verification code</h1>
-            <p>We sent a 6-digit code to <strong className="auth-email-wrap">{email}</strong>. Enter it below to continue.</p>
+            {signupSuccess ? (
+              <>
+                <div style={{ width: 56, height: 56, borderRadius: 16, background: "#e6f4f2", color: "#0f766e", display: "grid", placeItems: "center", margin: "0 auto 16px" }} aria-hidden="true">
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                </div>
+                <h1 id="otp-heading">Account sign up successful</h1>
+                <p>Your FareWise account has been created. You can now sign in with your email and password.</p>
+              </>
+            ) : (
+              <>
+                <h1 id="otp-heading">Enter verification code</h1>
+                <p>We sent a 6-digit code to <strong className="auth-email-wrap">{email}</strong>. Enter it below to continue.</p>
+              </>
+            )}
           </div>
 
-          <div className="auth-form">
-            <div className="auth-field">
-              <label className="auth-field-label" htmlFor="otp-input-0">Verification code <span className="auth-req">*</span></label>
-              <form id="otp-form" className="otp-inputs" onSubmit={handleSubmit} aria-describedby="otp-helper">
-                {[...Array(CODE_LENGTH)].map((_, i) => (
-                  <input
-                    key={i}
-                    id={`otp-input-${i}`}
-                    ref={(el) => (inputs.current[i] = el ?? null)}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    maxLength={1}
-                    value={code[i] || ""}
-                    onChange={(e) => handleChange(e, i)}
-                    onKeyDown={(e) => handleKeyDown(e, i)}
-                    onFocus={() => handleFocus(i)}
-                    onPaste={(e) => handlePaste(e, i)}
-                    autoComplete={i === 0 ? "one-time-code" : "off"}
-                    className="otp-input"
-                    disabled={loading || verifying}
-                    aria-label={`Digit ${i + 1}`}
-                  />
-                ))}
-              </form>
-              <p id="otp-helper" className={"auth-helper-text " + (error ? "error" : "")}>
-                {error ? error : "Check your email inbox/spam for the code."}
+          {signupSuccess ? (
+            <div className="auth-form">
+              <button type="button" className="auth-submit" onClick={onBackToLogin}>Go to sign in</button>
+            </div>
+          ) : (
+            <div className="auth-form">
+              <div className="auth-field">
+                <label className="auth-field-label" htmlFor="otp-input-0">Verification code <span className="auth-req">*</span></label>
+                <form id="otp-form" className="otp-inputs" onSubmit={handleSubmit} aria-describedby="otp-helper">
+                  {[...Array(CODE_LENGTH)].map((_, i) => (
+                    <input
+                      key={i}
+                      id={`otp-input-${i}`}
+                      ref={(el) => (inputs.current[i] = el ?? null)}
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={1}
+                      value={code[i] || ""}
+                      onChange={(e) => handleChange(e, i)}
+                      onKeyDown={(e) => handleKeyDown(e, i)}
+                      onFocus={() => handleFocus(i)}
+                      onPaste={(e) => handlePaste(e, i)}
+                      autoComplete={i === 0 ? "one-time-code" : "off"}
+                      className="otp-input"
+                      disabled={loading || verifying}
+                      aria-label={`Digit ${i + 1}`}
+                    />
+                  ))}
+                </form>
+                <p id="otp-helper" className={"auth-helper-text " + (error ? "error" : "")}>
+                  {error ? error : "Check your email inbox/spam for the code."}
+                </p>
+              </div>
+
+              <button type="submit" form="otp-form" className="auth-submit" disabled={loading || verifying || code.length !== CODE_LENGTH}>
+                {verifying ? "Verifying..." : "Verify code"}
+              </button>
+
+              <button type="button" className="auth-link auth-link-center" onClick={handleResend} disabled={resending || verifying}>
+                {resending ? "Resending..." : "Didn't receive it? Resend code"}
+              </button>
+
+              <p className="auth-helper" style={{ marginTop: 18 }}>
+                <button type="button" className="auth-link" onClick={onBackToLogin}>Back to sign in</button>
               </p>
             </div>
-
-            <button type="submit" form="otp-form" className="auth-submit" disabled={loading || verifying || code.length !== CODE_LENGTH}>
-              {verifying ? "Verifying..." : "Verify code"}
-            </button>
-
-            <button type="button" className="auth-link auth-link-center" onClick={handleResend} disabled={resending || verifying}>
-              {resending ? "Resending..." : "Didn't receive it? Resend code"}
-            </button>
-          </div>
-
-          <p className="auth-helper" style={{ marginTop: 18 }}>
-            <button type="button" className="auth-link" onClick={onBackToLogin}>Back to sign in</button>
-          </p>
+          )}
         </div>
       </div>
     </section>

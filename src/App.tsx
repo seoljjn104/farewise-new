@@ -129,7 +129,6 @@ export default function App() {
   const [otpProof, setOtpProof] = useState("");
   const [pendingPasswordReset, setPendingPasswordReset] = useState(false);
   const [pendingSignup, setPendingSignup] = useState<{ firstName: string; middleName: string; lastName: string; email: string; password: string } | null>(null);
-  const [signupSuccessOpen, setSignupSuccessOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup" | "forgot">("login");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -218,16 +217,12 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!showAuth && !signupSuccessOpen) return;
+    if (!showAuth) return;
     const prevBodyOverflow = document.body.style.overflow;
     const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = "hidden";
     document.documentElement.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      if (signupSuccessOpen) { setSignupSuccessOpen(false); return; }
-      setShowAuth(false);
-    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setShowAuth(false); };
     window.addEventListener("keydown", onKey);
     const t = window.setTimeout(() => { (document.querySelector(".auth-close-btn, .auth-modal-close") as HTMLButtonElement | null)?.focus(); }, 0);
     return () => {
@@ -236,7 +231,7 @@ export default function App() {
       window.removeEventListener("keydown", onKey);
       window.clearTimeout(t);
     };
-  }, [showAuth, signupSuccessOpen]);
+  }, [showAuth]);
   useEffect(() => { if (!sidebarOpen) return; const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setSidebarOpen(false); }; window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey); }, [sidebarOpen]);
 
   // --- Navigation ---
@@ -380,7 +375,7 @@ export default function App() {
 
 
   // --- OTP verification result ---
-  const handleOtpVerified = useCallback(async (proof: string) => {
+  const handleOtpVerified = useCallback(async (proof: string): Promise<"signup-success" | void> => {
     if (pendingPasswordReset) {
       setOtpProof(proof);
       setAuthPage("reset-password");
@@ -389,35 +384,20 @@ export default function App() {
     // Signup: OTP verified via our email service; create account server-side (no Supabase confirmation email).
     if (otpPurpose === "signup" && pendingSignup) {
       if (!isSupabaseConfigured) {
-        setAuthPage(null);
-        setShowAuth(true);
-        setAuthMode("login");
-        setAuthNotice("Email verified, but Supabase is not configured in this build so the account could not be created.");
-        return;
+        throw new Error("Supabase is not configured in this build so the account could not be created.");
       }
-      try {
-        await completeSignup({
-          email: pendingSignup.email,
-          password: pendingSignup.password,
-          proof,
-          firstName: pendingSignup.firstName,
-          middleName: pendingSignup.middleName,
-          lastName: pendingSignup.lastName,
-        });
-      } catch (err) {
-        setAuthPage(null);
-        setShowAuth(true);
-        setAuthMode("signup");
-        setAuthNotice(err instanceof Error ? err.message : "Could not create account.");
-        return;
-      }
-      await supabase.auth.signInWithPassword({ email: pendingSignup.email, password: pendingSignup.password });
+      await completeSignup({
+        email: pendingSignup.email,
+        password: pendingSignup.password,
+        proof,
+        firstName: pendingSignup.firstName,
+        middleName: pendingSignup.middleName,
+        lastName: pendingSignup.lastName,
+      });
       setPendingSignup(null);
+      setPendingPasswordReset(false);
       resetAuthFields();
-      setAuthPage(null);
-      setShowAuth(false);
-      setSignupSuccessOpen(true);
-      return;
+      return "signup-success";
     }
     setAuthPage(null);
     setShowAuth(false);
@@ -434,7 +414,7 @@ export default function App() {
           purpose={otpPurpose}
           challenge={otpChallenge}
           onVerified={(proof) => { void handleOtpVerified(proof); }}
-          onBackToLogin={() => { setAuthPage(null); setPendingSignup(null); setPendingPasswordReset(false); resetAuthFields(); setShowAuth(true); setAuthMode("login"); }}
+          onBackToLogin={() => { setAuthPage(null); setPendingSignup(null); setPendingPasswordReset(false); resetAuthFields(); navigateTo("home" as NavId); setShowAuth(true); setAuthMode("login"); }}
         />
       )}
       {authPage === "reset-password" && (
@@ -574,20 +554,6 @@ export default function App() {
 
           {/* Auth modal (login / signup / forgot) */}
     
-      {signupSuccessOpen && (
-        <div className="auth-modal-overlay" role="dialog" aria-modal="true" aria-label="Account created" onClick={() => setSignupSuccessOpen(false)}>
-          <div className="auth-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420 }}>
-            <button type="button" className="auth-modal-close" onClick={() => setSignupSuccessOpen(false)} aria-label="Close">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
-            <div className="auth-card-head" style={{ paddingRight: 28 }}>
-              <h2 style={{ marginBottom: 8 }}>Account sign up successful</h2>
-              <p>Your FareWise account has been created and you are now signed in.</p>
-            </div>
-            <button type="button" className="auth-submit" onClick={() => setSignupSuccessOpen(false)}>Continue</button>
-          </div>
-        </div>
-      )}
       {showAuth && (
             <div className="auth-overlay" role="dialog" aria-modal="true">
               <button type="button" className="auth-backdrop" aria-label="Close dialog" onClick={() => setShowAuth(false)} />
