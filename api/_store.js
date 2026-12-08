@@ -84,18 +84,20 @@ export async function consumeJti(jti, { purpose, email }) {
   const admin = getAdmin();
   if (admin) {
     try {
-      const { data } = await admin.from("otp_jti").select("jti,purpose,email,used_at,expires_at").eq("jti", jti).maybeSingle();
+      const { data, error: selErr } = await admin.from("otp_jti").select("jti,purpose,email,used_at,expires_at").eq("jti", jti).maybeSingle();
+      if (selErr) throw selErr;
       if (!data) {
         // if token wasn't pre-registered, allow only by inserting as used (first use wins)
         const { error } = await admin.from("otp_jti").insert({ jti, purpose, email, expires_at: new Date(now + 15 * 60 * 1000).toISOString(), used_at: new Date().toISOString() });
-        if (error) return { ok: false };
+        if (error) throw error;
         return { ok: true };
       }
       if (data.used_at) return { ok: false, replay: true };
       if (new Date(data.expires_at).getTime() <= now) return { ok: false, expired: true };
       if (data.purpose !== purpose || String(data.email).toLowerCase() !== String(email).toLowerCase()) return { ok: false };
-      const { error } = await admin.from("otp_jti").update({ used_at: new Date().toISOString() }).eq("jti", jti).is("used_at", null);
-      if (error) return { ok: false };
+      const { data: upd, error } = await admin.from("otp_jti").update({ used_at: new Date().toISOString() }).eq("jti", jti).is("used_at", null).select("jti");
+      if (error) throw error;
+      if (!upd || upd.length === 0) return { ok: false, replay: true };
       return { ok: true };
     } catch {
       // fall back
