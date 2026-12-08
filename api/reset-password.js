@@ -20,6 +20,7 @@ function getAdmin() {
 }
 
 export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!sameOrigin(req)) return res.status(403).json({ error: "Forbidden." });
   try {
@@ -27,9 +28,9 @@ export default async function handler(req, res) {
     const normalized = normalizeEmail(email);
     if (!normalized || !password || !proof) return res.status(400).json({ error: "Missing reset data." });
     if (String(password).length < 8 || String(password).length > 128) return res.status(400).json({ error: "Password must be 8-128 characters." });
-    assertRateLimit(`reset:${normalized}`, 10);
+    await assertRateLimit(`reset:${normalized}`, 10, 10 * 60 * 1000);
 
-    const payload = verifyProof(proof, normalized, "reset");
+    const payload = await verifyProof(proof, normalized, "reset");
     if (!payload) return res.status(400).json({ error: "Reset verification expired or invalid. Please try again." });
 
     const admin = getAdmin();
@@ -44,6 +45,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   } catch (err) {
     const status = err.statusCode || 500;
+    if (err.retryAfterSec) res.setHeader("Retry-After", String(err.retryAfterSec));
     return res.status(status).json({ error: status === 500 ? "Could not reset password." : (err.message || "Could not reset password.") });
   }
 }

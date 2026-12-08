@@ -1,14 +1,10 @@
 ﻿import crypto from "node:crypto";
 import nodemailer from "nodemailer";
+import { consumeRateLimit, consumeJti, registerJti } from "./_store.js";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const WINDOW_MS = 10 * 60 * 1000;
-const MAX_SENDS_PER_WINDOW = 5;
 const MAX_VERIFY_ATTEMPTS = 8;
-
-// Best-effort in-memory rate limit (serverless instances are ephemeral).
-const buckets = globalThis.__farewiseOtpBuckets || new Map();
-globalThis.__farewiseOtpBuckets = buckets;
 
 function getSecret() {
   const secret = process.env.OTP_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -20,28 +16,15 @@ function getSecret() {
   return secret;
 }
 
-function bucket(key) {
-  const now = Date.now();
-  const entry = buckets.get(key);
-  if (!entry || entry.resetAt <= now) {
-    const fresh = { count: 0, resetAt: now + WINDOW_MS };
-    buckets.set(key, fresh);
-    return fresh;
-  }
-  return entry;
-}
-
-export function assertRateLimit(key, max = MAX_SENDS_PER_WINDOW) {
-  const entry = bucket(key);
-  if (entry.count >= max) {
+export async function assertRateLimit(key, max = 5, windowMs = WINDOW_MS) {
+  const result = await consumeRateLimit(key, max, windowMs);
+  if (!result.ok) {
     const err = new Error("Too many attempts. Please wait a few minutes and try again.");
     err.statusCode = 429;
+    err.retryAfterSec = result.retryAfterSec || 60;
     throw err;
   }
-  entry.count += 1;
 }
-
-export const LIMITS = { MAX_SENDS_PER_WINDOW, MAX_VERIFY_ATTEMPTS };
 
 export function normalizeEmail(email) {
   return String(email || "").trim().toLowerCase();
@@ -116,19 +99,23 @@ export async function sendOtpEmail({ email, code, purpose }) {
   });
 }
 
-export function makeChallenge(email, purpose, code) {
+export async function makeChallenge(email, purpose, code) {
   const exp = Date.now() + CODE_TTL_MS;
-  return signPayload({
+  const jti = crypto.randomUUID();
+  const payload = {
+    jti,
     email: normalizeEmail(email),
     purpose,
     codeHash: hashCode(email, purpose, code, exp),
     exp,
     attempts: 0,
     maxAttempts: MAX_VERIFY_ATTEMPTS,
-  });
+  };
+  await registerJti(jti, { purpose, email: normalizeEmail(email), expiresAt: exp });
+  return signPayload(payload);
 }
 
-export function verifyChallenge(token, email, purpose, code) {
+export async function verifyChallenge(token, email, purpose, code) {
   const payload = verifyPayload(token);
   if (!payload) return { ok: false, error: "Code expired or invalid. Request a new one." };
   if (payload.purpose !== purpose) return { ok: false, error: "Invalid verification request." };
@@ -141,17 +128,25 @@ export function verifyChallenge(token, email, purpose, code) {
     const nextChallenge = signPayload({ ...payload, attempts: attempts + 1 });
     return { ok: false, error: "Invalid code. Please try again.", challenge: nextChallenge };
   }
+  const used = await consumeJti(payload.jti, { purpose, email: normalizeEmail(email) });
+  if (!used.ok) return { ok: false, error: "Code expired or already used. Request a new one." };
   return { ok: true, payload };
 }
 
-export function makeProof(email, purpose) {
-  return signPayload({ email: normalizeEmail(email), purpose, kind: "proof", exp: Date.now() + 15 * 60 * 1000 });
+export async function makeProof(email, purpose) {
+  const exp = Date.now() + 15 * 60 * 1000;
+  const jti = crypto.randomUUID();
+  const payload = { jti, email: normalizeEmail(email), purpose, kind: "proof", exp };
+  await registerJti(jti, { purpose, email: normalizeEmail(email), expiresAt: exp });
+  return signPayload(payload);
 }
 
-export function verifyProof(token, email, purpose) {
+export async function verifyProof(token, email, purpose) {
   const payload = verifyPayload(token);
   if (!payload || payload.kind !== "proof") return null;
   if (payload.purpose !== purpose) return null;
   if (normalizeEmail(payload.email) !== normalizeEmail(email)) return null;
+  const used = await consumeJti(payload.jti, { purpose, email: normalizeEmail(email) });
+  if (!used.ok) return null;
   return payload;
 }
