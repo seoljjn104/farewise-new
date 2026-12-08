@@ -41,10 +41,10 @@ export function BottomSheet(props: {
   const getBounds = () => {
     const vh = typeof window !== "undefined" ? window.innerHeight : 800;
     const map = typeof document !== "undefined" ? (document.querySelector(".workspace-map .map-panel") as HTMLElement | null) : null;
-    const mapBottom = map ? Math.round(map.getBoundingClientRect().bottom) + 8 : 64;
-    const minTop = Math.max(64, Math.min(mapBottom, vh - 220)); // full view: stop at map end
+    const mapBottom = map ? Math.round(map.getBoundingClientRect().bottom) + 8 : Math.round(vh * 0.52);
+    const minTop = 64; // full view
     const maxTop = vh - 92; // collapsed peek
-    const halfTop = Math.round(vh * 0.52);
+    const halfTop = Math.max(120, Math.min(mapBottom, vh - 220)); // snap near map end
     return { minTop, maxTop, halfTop };
   };
 
