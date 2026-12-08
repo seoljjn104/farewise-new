@@ -1,125 +1,19 @@
-﻿import { useEffect } from "react";
-import { MapContainer, Marker, Polyline, TileLayer, useMap, useMapEvents } from "react-leaflet";
-import L from "leaflet";
+import { useEffect, useRef } from "react";
+import mapboxgl from "mapbox-gl";
 import type { LatLng, Place } from "../lib/types";
 
-const CEBU_CENTER: LatLng = { lat: 10.3157, lng: 123.8854 };
+const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
+const CEBU_CENTER: [number, number] = [123.8854, 10.3157];
+const MAP_STYLE = "mapbox://styles/mapbox/streets-v12";
 
-function makeIcon(color: string, label: string) {
-  return L.divIcon({
-    className: "",
-    html: `<div style="display:flex;align-items:center;gap:6px;transform:translate(-12px,-12px)">
-      <div style="width:28px;height:28px;border-radius:999px;background:${color};border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.28);display:grid;place-items:center;color:white;font:700 11px/1 'Outfit',sans-serif">${label}</div>
-    </div>`,
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-  });
-}
-const originIcon = makeIcon("#0f766e", "A");
-const destIcon = makeIcon("#b86b2c", "B");
-
-function preserveAppScroll(fn: () => void) {
-  const scroller = document.querySelector(".app-main") as HTMLElement | null;
-  const top = scroller?.scrollTop ?? 0;
-  const winY = window.scrollY;
-  fn();
-  const restore = () => {
-    if (scroller) scroller.scrollTop = top;
-    window.scrollTo(0, winY);
-  };
-  requestAnimationFrame(restore);
-  setTimeout(restore, 0);
-  setTimeout(restore, 60);
-}
-
-function PreserveMapScroll() {
-  const map = useMap();
-  useEffect(() => {
-    const container = map.getContainer();
-    const scroller = () => document.querySelector(".app-main") as HTMLElement | null;
-    let saved: number | null = null;
-    let savedWin = window.scrollY;
-    const save = () => { const s = scroller(); if (s) saved = s.scrollTop; savedWin = window.scrollY; };
-    const restore = () => {
-      const s = scroller();
-      const top = saved;
-      const winY = savedWin;
-      requestAnimationFrame(() => { if (s && top != null) s.scrollTop = top; window.scrollTo(0, winY); });
-      setTimeout(() => { if (s && top != null) s.scrollTop = top; window.scrollTo(0, winY); }, 0);
-      setTimeout(() => { if (s && top != null) s.scrollTop = top; window.scrollTo(0, winY); }, 60);
-    };
-    container.addEventListener("mousedown", save, true);
-    container.addEventListener("touchstart", save, true);
-    container.addEventListener("focusin", restore, true);
-    map.on("movestart", save);
-    map.on("moveend", restore);
-    map.on("zoomstart", save);
-    map.on("zoomend", restore);
-    return () => {
-      container.removeEventListener("mousedown", save, true);
-      container.removeEventListener("touchstart", save, true);
-      container.removeEventListener("focusin", restore, true);
-      map.off("movestart", save);
-      map.off("moveend", restore);
-      map.off("zoomstart", save);
-      map.off("zoomend", restore);
-    };
-  }, [map]);
-  return null;
-}
-
-function InvalidateSizeOnResize() {
-  const map = useMap();
-  useEffect(() => {
-    const el = map.getContainer();
-    const invalidate = () => map.invalidateSize();
-    const ro = new ResizeObserver(() => invalidate());
-    ro.observe(el);
-    window.addEventListener("resize", invalidate);
-    setTimeout(invalidate, 0);
-    return () => { ro.disconnect(); window.removeEventListener("resize", invalidate); };
-  }, [map]);
-  return null;
-}
-
-function AccessibleMapControls() {
-  const map = useMap();
-  useEffect(() => {
-    const container = map.getContainer();
-    const zoomIn = container.parentElement?.querySelector(".leaflet-control-zoom-in") as HTMLElement | null;
-    const zoomOut = container.parentElement?.querySelector(".leaflet-control-zoom-out") as HTMLElement | null;
-    if (zoomIn) { zoomIn.setAttribute("aria-label", "Zoom in"); zoomIn.setAttribute("role", "button"); }
-    if (zoomOut) { zoomOut.setAttribute("aria-label", "Zoom out"); zoomOut.setAttribute("role", "button"); }
-    container.setAttribute("role", "application");
-    container.setAttribute("aria-label", "Interactive map. Use search fields to set origin and destination, or click the map.");
-  }, [map]);
-  return null;
-}
-
-function ClickSetter({ onPick }: { onPick: (p: LatLng) => void }) {
-  useMapEvents({ click(e) { preserveAppScroll(() => onPick({ lat: e.latlng.lat, lng: e.latlng.lng })); } });
-  return null;
-}
-
-function FitBounds({ points }: { points: LatLng[] }) {
-  const map = useMap();
-  const key = points.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join("|");
-  useEffect(() => {
-    if (points.length === 0) return;
-    const scroller = document.querySelector(".app-main") as HTMLElement | null;
-    const top = scroller?.scrollTop ?? 0;
-    if (points.length === 1) { map.setView([points[0].lat, points[0].lng], 15, { animate: false }); }
-    else {
-      const b = L.latLngBounds(points.map(p => [p.lat, p.lng] as [number, number]));
-      map.fitBounds(b.pad(0.2), { animate: false });
-    }
-    if (scroller) {
-      scroller.scrollTop = top;
-      requestAnimationFrame(() => { scroller.scrollTop = top; });
-      setTimeout(() => { scroller.scrollTop = top; }, 0);
-    }
-  }, [map, key]);
-  return null;
+function makeMarkerEl(color: string, label: string) {
+  const wrap = document.createElement("div");
+  wrap.style.display = "flex";
+  wrap.style.alignItems = "center";
+  wrap.style.transform = "translate(-14px,-14px)";
+  wrap.innerHTML = `<div style="width:28px;height:28px;border-radius:999px;background:${color};border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.28);display:grid;place-items:center;color:white;font:700 11px/1 Outfit,sans-serif">${label}</div>`;
+  wrap.setAttribute("aria-label", label === "A" ? "Origin marker" : "Destination marker");
+  return wrap;
 }
 
 type Props = {
@@ -138,32 +32,157 @@ type Props = {
 };
 
 export function CommuteMap(props: Props) {
-  const points = [props.origin, props.dest].filter(Boolean) as LatLng[];
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<mapboxgl.Map | null>(null);
+  const originMarkerRef = useRef<mapboxgl.Marker | null>(null);
+  const destMarkerRef = useRef<mapboxgl.Marker | null>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current || !MAPBOX_TOKEN) return;
+    mapboxgl.accessToken = MAPBOX_TOKEN;
+    const map = new mapboxgl.Map({
+      container: containerRef.current,
+      style: MAP_STYLE,
+      center: CEBU_CENTER,
+      zoom: 13,
+      attributionControl: true,
+    });
+    map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
+
+    map.on("load", () => {
+      map.addSource("route-line", {
+        type: "geojson",
+        data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [] } },
+      });
+      map.addLayer({
+        id: "route-line",
+        type: "line",
+        source: "route-line",
+        paint: { "line-color": "#0f766e", "line-width": 5, "line-opacity": 0.85 },
+      });
+    });
+
+    map.on("click", (e) => {
+      propsRef.current.onPick({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+    });
+
+    // keyboard/accessibility labels for controls
+    setTimeout(() => {
+      const root = containerRef.current;
+      if (!root) return;
+      const zoomIn = root.querySelector(".mapboxgl-ctrl-zoom-in") as HTMLElement | null;
+      const zoomOut = root.querySelector(".mapboxgl-ctrl-zoom-out") as HTMLElement | null;
+      if (zoomIn) { zoomIn.setAttribute("aria-label", "Zoom in"); zoomIn.setAttribute("title", "Zoom in"); }
+      if (zoomOut) { zoomOut.setAttribute("aria-label", "Zoom out"); zoomOut.setAttribute("title", "Zoom out"); }
+      const canvas = root.querySelector("canvas") as HTMLElement | null;
+      if (canvas) { canvas.setAttribute("aria-label", "Interactive map. Click to set origin or destination."); canvas.setAttribute("role", "img"); }
+    }, 0);
+
+    mapRef.current = map;
+    return () => {
+      originMarkerRef.current?.remove();
+      destMarkerRef.current?.remove();
+      map.remove();
+      mapRef.current = null;
+    };
+  }, []);
+
+  // sync markers
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (props.origin) {
+      const lngLat: [number, number] = [props.origin.lng, props.origin.lat];
+      if (!originMarkerRef.current) {
+        const marker = new mapboxgl.Marker({ element: makeMarkerEl("#0f766e", "A"), draggable: true, anchor: "center" })
+          .setLngLat(lngLat)
+          .addTo(map);
+        marker.on("dragend", () => {
+          const p = marker.getLngLat();
+          propsRef.current.onDragOrigin({ lat: p.lat, lng: p.lng });
+        });
+        originMarkerRef.current = marker;
+      } else {
+        originMarkerRef.current.setLngLat(lngLat);
+      }
+    } else {
+      originMarkerRef.current?.remove();
+      originMarkerRef.current = null;
+    }
+
+    if (props.dest) {
+      const lngLat: [number, number] = [props.dest.lng, props.dest.lat];
+      if (!destMarkerRef.current) {
+        const marker = new mapboxgl.Marker({ element: makeMarkerEl("#b86b2c", "B"), draggable: true, anchor: "center" })
+          .setLngLat(lngLat)
+          .addTo(map);
+        marker.on("dragend", () => {
+          const p = marker.getLngLat();
+          propsRef.current.onDragDest({ lat: p.lat, lng: p.lng });
+        });
+        destMarkerRef.current = marker;
+      } else {
+        destMarkerRef.current.setLngLat(lngLat);
+      }
+    } else {
+      destMarkerRef.current?.remove();
+      destMarkerRef.current = null;
+    }
+  }, [props.origin?.lat, props.origin?.lng, props.dest?.lat, props.dest?.lng]);
+
+  // sync route line
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const coords = props.routeLine.map((p) => [p.lng, p.lat]);
+    const setData = () => {
+      const src = map.getSource("route-line") as mapboxgl.GeoJSONSource | undefined;
+      if (src) src.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } });
+    };
+    if (map.isStyleLoaded()) setData();
+    else map.once("load", setData);
+  }, [props.routeLine]);
+
+  // fit bounds
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const points = [props.origin, props.dest].filter(Boolean) as LatLng[];
+    if (points.length === 0) return;
+    if (points.length === 1) {
+      map.easeTo({ center: [points[0].lng, points[0].lat], zoom: 15, duration: 0 });
+      return;
+    }
+    const bounds = new mapboxgl.LngLatBounds();
+    for (const p of points) bounds.extend([p.lng, p.lat]);
+    map.fitBounds(bounds, { padding: 60, duration: 0 });
+  }, [props.origin?.lat, props.origin?.lng, props.dest?.lat, props.dest?.lng]);
+
   return (
     <div className="map-panel" role="region" aria-label="Route map">
       <div className="map-panel-top">
         <div className="map-panel-title-wrap">
           <div className="map-panel-title">Route map</div>
-          <div className="map-panel-sub" id="map-help-text">{props.origin && props.dest ? "Route ready · drag pins to adjust" : props.activePick === "origin" ? "Set point A on the map or search" : "Set point B on the map or search"} <span className="map-status-inline">· A {props.origin ? "set" : "not set"} / B {props.dest ? "set" : "not set"}</span></div>
+          <div className="map-panel-sub" id="map-help-text">
+            {props.origin && props.dest ? "Route ready. Drag pins to adjust, or use the search fields in Trip details." : props.activePick === "origin" ? "Set point A by clicking the map or by using the origin search field in Trip details." : "Set point B by clicking the map or by using the destination search field in Trip details."}
+            <span className="map-status-inline"> · A {props.origin ? "set" : "not set"} / B {props.dest ? "set" : "not set"}</span>
+          </div>
         </div>
-        <div className="map-active-pill"><span className={"mini-dot " + (props.activePick === "origin" ? "a" : "b")} />{props.activePick === "origin" ? "Setting Origin (A)" : "Setting Destination (B)"}</div>
+        <div className="map-active-pill" aria-live="polite"><span className={"mini-dot " + (props.activePick === "origin" ? "a" : "b")} />{props.activePick === "origin" ? "Setting Origin (A)" : "Setting Destination (B)"}</div>
       </div>
 
       <div className="map-canvas" aria-describedby="map-help-text">
-        <MapContainer center={[CEBU_CENTER.lat, CEBU_CENTER.lng]} zoom={13} scrollWheelZoom={false} style={{ height: "100%", width: "100%" }} keyboard={true} aria-label="Interactive map for selecting origin and destination">
-          <TileLayer
-            attribution='&copy; OpenStreetMap contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <ClickSetter onPick={props.onPick} />
-          <PreserveMapScroll />
-          <InvalidateSizeOnResize />
-          <AccessibleMapControls />
-          {props.origin && <Marker position={[props.origin.lat, props.origin.lng]} icon={originIcon} draggable={true} title="Origin (A)" alt="Origin point A" eventHandlers={{ dragend: (e) => { const ll = e.target.getLatLng(); preserveAppScroll(() => props.onDragOrigin({ lat: ll.lat, lng: ll.lng })); } }} />}
-          {props.dest && <Marker position={[props.dest.lat, props.dest.lng]} icon={destIcon} draggable={true} title="Destination (B)" alt="Destination point B" eventHandlers={{ dragend: (e) => { const ll = e.target.getLatLng(); preserveAppScroll(() => props.onDragDest({ lat: ll.lat, lng: ll.lng })); } }} />}
-          {props.routeLine.length > 0 && <Polyline positions={props.routeLine.map(p => [p.lat, p.lng])} pathOptions={{ color: "#0f766e", weight: 5, opacity: 0.85 }} />}
-          {points.length > 0 && <FitBounds points={points} />}
-        </MapContainer>
+        {!MAPBOX_TOKEN ? (
+          <div className="map-token-missing">
+            <strong>Mapbox token missing.</strong>
+            <span>Set <code>VITE_MAPBOX_TOKEN</code> in your environment to load the map.</span>
+          </div>
+        ) : (
+          <div ref={containerRef} className="mapbox-map" style={{ height: "100%", width: "100%" }} />
+        )}
 
         <div className="map-mode-pill" aria-live="polite">
           <span className={"mini-dot " + (props.activePick === "origin" ? "a" : "b")} />
@@ -173,7 +192,7 @@ export function CommuteMap(props: Props) {
         {props.loadingRoute && (
           <div className="map-loading" aria-live="polite">
             <span className="map-loading-dot" />
-            Updating route…
+            Updating route.
           </div>
         )}
 

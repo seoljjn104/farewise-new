@@ -2544,3 +2544,8 @@ button.auth-backdrop {
 .leaflet-bar a{color:var(--ink);}
 
 .leaflet-control-zoom a:focus-visible,.map-ctrl:focus-visible,.passenger-chip:focus-visible,.preset-chip:focus-visible,.faq-tab:focus-visible,.faq-question:focus-visible,.route-item:focus-visible,.pick-toggle-btn:focus-visible,.saved-chip:focus-visible,.auth-link:focus-visible,.primary-btn:focus-visible,.hero-primary-btn:focus-visible,.ghost-btn:focus-visible,.drawer-toggle:focus-visible,.sheet-handle-btn:focus-visible,.sheet-snap-toggle:focus-visible{outline:2px solid var(--teal);outline-offset:2px;}
+
+.mapbox-map{width:100%;height:100%;}
+.map-token-missing{height:100%;min-height:360px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center;color:var(--muted);background:linear-gradient(180deg,#f7fbfa,#eef6f4);}
+.map-token-missing code{background:rgba(15,118,110,.08);padding:2px 6px;border-radius:6px;color:var(--teal-dark);}
+.mapboxgl-ctrl-group button:focus-visible{outline:2px solid var(--teal);outline-offset:2px;}
