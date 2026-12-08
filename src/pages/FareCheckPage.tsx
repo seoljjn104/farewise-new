@@ -9,7 +9,7 @@ import { RouteSelector } from "../components/RouteSelector";
 import { FareBanner } from "../components/FareBanner";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { BottomSheet } from "../components/BottomSheet";
-import { MANDAUE_NORTH_ROUTES, type TransitRoute, suggestRoutes } from "../lib/routes";
+import { ALL_ROUTES, type TransitRoute, suggestRoutes } from "../lib/routes";
 import { passengerLabel } from "../lib/passenger";
 
 function uid() { return Math.random().toString(36).slice(2, 10); }
