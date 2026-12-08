@@ -1106,9 +1106,11 @@ a:hover { color: var(--teal-dark); }
   line-height: 1.6;
 }
 .inline-note.error { background: var(--danger-light); border-color: rgba(194,65,58,0.2); color: #9f3d37; }
-.inline-note-slot { min-height: 48px; display: flex; align-items: flex-start; }
+.inline-note-slot { min-height: 0; display: flex; align-items: flex-start; }
 .inline-note-slot .inline-note { width: 100%; }
-.inline-note.placeholder { visibility: hidden; }
+.inline-note.placeholder { display: none; }
+.inline-note-slot:empty { display: none; }
+.inline-note-slot:has(.placeholder) { display: none; }
 
 /* Panels (shared) */
 .panel {
@@ -1919,6 +1921,9 @@ a:hover { color: var(--teal-dark); }
   .desktop-label-passenger { order: 5; }
   .desktop-block-passenger { order: 6; }
   .desktop-block-ride { order: 7; border-top: 1px solid var(--line); padding-top: 16px; }
+  .inline-note-slot { order: 8; }
+  .desktop-label-fare { order: 9; }
+  .desktop-block-fare { order: 10; }
   .desktop-label-fare { order: 8; }
   .desktop-block-fare { order: 9; }
   .desktop-drawer .fare-source {
