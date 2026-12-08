@@ -41,8 +41,8 @@ export async function searchPlaces(query: string): Promise<Place[]> {
   url.searchParams.set("limit", "6");
   url.searchParams.set("country", "ph");
   url.searchParams.set("bbox", CEBU_BBOX);
+  url.searchParams.set("proximity", "123.8854,10.3157");
   url.searchParams.set("language", "en");
-  url.searchParams.set("types", "address,poi,place,locality,neighborhood");
   const res = await fetch(url.toString());
   if (!res.ok) throw new Error("Search failed");
   const data = (await res.json()) as { features?: MapboxFeature[] };
@@ -60,7 +60,7 @@ export async function reverseGeocode(point: LatLng): Promise<string> {
   url.searchParams.set("access_token", token);
   url.searchParams.set("limit", "1");
   url.searchParams.set("language", "en");
-  url.searchParams.set("types", "address,poi,place,locality,neighborhood");
+  // no types filter: allow POI/address/neighborhood results
   const res = await fetch(url.toString());
   if (!res.ok) return `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
   const data = (await res.json()) as { features?: MapboxFeature[] };
