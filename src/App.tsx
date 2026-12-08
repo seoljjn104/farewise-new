@@ -468,6 +468,9 @@ export default function App() {
                 user={user}
                 tariffs={tariffs}
                 onLogTrip={handleLogTrip}
+                budget={budget}
+                spent={spent}
+                budgetThreshold={budgetThreshold}
               />
             )}
 

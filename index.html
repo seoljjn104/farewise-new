@@ -67,6 +67,14 @@
         ]
       }
     </script>
+    <style>
+      html,body{margin:0;background:#f6f7f5;color:#1a2321;}
+      html[data-theme="dark"],html[data-theme="dark"] body{background:#141a19;color:#e8eeec;}
+      #root{min-height:100vh;}
+    </style>
+    <script>
+      (function(){try{var t=localStorage.getItem("farewise_theme"); if(t==="dark") document.documentElement.setAttribute("data-theme","dark");}catch(e){}})();
+    </script>
   </head>
   <body>
     <div id="root">
