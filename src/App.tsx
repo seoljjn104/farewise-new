@@ -122,6 +122,7 @@ export default function App() {
   const saved = loadState();
   const [user, setUser] = useState<User | null>(null);
   const [authUserId, setAuthUserId] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [authPage, setAuthPage] = useState<"login" | "forgot" | "otp" | "reset-password" | null>(null);
   const [otpEmail, setOtpEmail] = useState("");
   const [otpPurpose, setOtpPurpose] = useState<OtpPurpose>("reset");
@@ -168,6 +169,7 @@ export default function App() {
           const u = session?.user;
           setUser(u ? { name: u.user_metadata?.name || u.email?.split("@")[0] || "Commuter", email: u.email ?? "" } : null);
           setAuthUserId(u?.id ?? null);
+          if (u?.id) void loadUserRole(u.id);
         }
       } catch (err) {
         console.warn("Supabase session check failed", err);
@@ -181,6 +183,7 @@ export default function App() {
       if (session?.user) {
         loadUserData(session.user.id);
       } else {
+        setIsAdmin(false);
         const current = PAGE_FROM_PATH[window.location.pathname] ?? "fare-check";
         if (PROTECTED_PAGES.includes(current)) {
           setActivePage("fare-check");
@@ -223,10 +226,11 @@ export default function App() {
       ]);
       setTrips(tripsData);
       if (budgetData) setBudget(budgetData);
+      void loadUserRole(userId);
     } catch (err) {
       console.error("Failed to load user data", err);
     }
-  }, [budget.period]);
+  }, [budget.period, loadUserRole]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -271,6 +275,13 @@ export default function App() {
       setShowAuth(true);
       setAuthMode("login");
       setAuthNotice("Please sign in to access " + pageMeta[id].title + ".");
+      return;
+    }
+    if (id === "admin" && !isAdmin) {
+      if (window.location.pathname !== "/") window.history.pushState({}, "", "/");
+      applyPageMeta("fare-check");
+      setActivePage("fare-check");
+      setSidebarOpen(false);
       return;
     }
     if (window.location.pathname !== path) window.history.pushState({}, "", path);
