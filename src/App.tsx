@@ -15,8 +15,8 @@ import { ResetPassword } from "./components/auth/ResetPassword";
 import { sendOtp, completeSignup, type OtpPurpose } from "./lib/otp";
 
 const STORAGE_KEY = "farewise_v2";
-const PAGE_FROM_PATH: Record<string, NavId> = { "/": "fare-check", "/fare-check": "fare-check", "/budget": "budget-planner", "/trips": "trip-log", "/faq": "faq" };
-const PATH_FROM_PAGE: Record<string, string> = { "fare-check": "/", "budget-planner": "/budget", "trip-log": "/trips", "faq": "/faq" };
+const PAGE_FROM_PATH: Record<string, NavId> = { "/": "fare-check", "/fare-check": "fare-check", "/budget": "budget-planner", "/trips": "trip-log", "/faq": "faq", "/admin": "admin" };
+const PATH_FROM_PAGE: Record<string, string> = { "fare-check": "/", "budget-planner": "/budget", "trip-log": "/trips", "faq": "/faq", "admin": "/admin" };
 
 const PAGE_TITLES: Record<NavId, string> = {
   "fare-check": "Jeepney Fare Calculator | FareWise Metro Cebu",
@@ -55,7 +55,7 @@ function applyPageMeta(page: NavId) {
 }
 
 // Pages that require a signed-in user.
-const PROTECTED_PAGES: NavId[] = ["budget-planner", "trip-log"];
+const PROTECTED_PAGES: NavId[] = ["budget-planner", "trip-log", "admin"];
 
 function uid() { return Math.random().toString(36).slice(2, 10); }
 
@@ -190,6 +190,29 @@ export default function App() {
       }
     });
     return () => { mounted = false; subscription.unsubscribe(); };
+  }, []);
+
+  const loadUserRole = useCallback(async (userId: string) => {
+    if (!isSupabaseConfigured) { setIsAdmin(false); return; }
+    const { data, error } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) {
+      console.warn("Failed to load user role", error);
+      setIsAdmin(false);
+      return;
+    }
+    const admin = data?.role === "admin";
+    setIsAdmin(admin);
+    if (!admin) {
+      const current = PAGE_FROM_PATH[window.location.pathname] ?? "fare-check";
+      if (current === "admin") {
+        setActivePage("fare-check");
+        window.history.replaceState({ page: "fare-check" }, "", "/");
+      }
+    }
   }, []);
 
   const loadUserData = useCallback(async (userId: string) => {
@@ -454,7 +477,7 @@ export default function App() {
               applyPageMeta("fare-check");
             }}
           />
-          <Sidebar active={activePage} open={sidebarOpen} tripCount={trips.length} isSignedIn={!!authUserId} onNavigate={navigateTo} onClose={() => setSidebarOpen(false)} />
+          <Sidebar active={activePage} open={sidebarOpen} tripCount={trips.length} isSignedIn={!!authUserId} isAdmin={isAdmin} onNavigate={navigateTo} onClose={() => setSidebarOpen(false)} />
           <main id="main-content" className={"app-main " + (sidebarOpen ? "drawer-open " : "") + (activePage === "fare-check" ? "no-scroll-page" : "")} tabIndex={-1}>
             <Suspense fallback={
               <div className="page-wrap" style={{ minHeight: 400, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12 }}>

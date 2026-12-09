@@ -56,6 +56,7 @@ function NavIcon({ name }: { name: string }) {
     case "wallet": return <svg {...c}><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z" /><path d="M16 12h5" /></svg>;
     case "list": return <svg {...c}><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></svg>;
     case "help": return <svg {...c}><circle cx="12" cy="12" r="9" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4" /><path d="M12 17h.01" /></svg>;
+    case "shield": return <svg {...c}><path d="M12 3 20 6v6c0 5-3.5 7.5-8 9-4.5-1.5-8-4-8-9V6l8-3Z" /><path d="m9 12 2 2 4-5" /></svg>;
     default: return null;
   }
 }
