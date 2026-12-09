@@ -17,8 +17,8 @@ import { ResetPassword } from "./components/auth/ResetPassword";
 import { sendOtp, completeSignup, type OtpPurpose } from "./lib/otp";
 
 const STORAGE_KEY = "farewise_v2";
-const PAGE_FROM_PATH: Record<string, NavId> = { "/": "home", "/home": "home", "/fare-check": "fare-check", "/budget": "budget-planner", "/trips": "trip-log", "/faq": "faq", "/admin": "admin" };
-const PATH_FROM_PAGE: Record<string, string> = { "home": "/", "fare-check": "/fare-check", "budget-planner": "/budget", "trip-log": "/trips", "faq": "/faq", "admin": "/admin" };
+const PAGE_FROM_PATH: Record<string, NavId> = { "/": "home", "/home": "home", "/fare-check": "fare-check", "/community": "community", "/budget": "budget-planner", "/trips": "trip-log", "/faq": "faq", "/admin": "admin" };
+const PATH_FROM_PAGE: Record<string, string> = { "home": "/", "fare-check": "/fare-check", "community": "/community", "budget-planner": "/budget", "trip-log": "/trips", "faq": "/faq", "admin": "/admin" };
 
 const PAGE_TITLES: Record<NavId, string> = {
   "home": "FareWise Metro Cebu | Jeepney Fare Calculator",
@@ -568,8 +568,16 @@ export default function App() {
               />
             )}
 
+            {activePage === "community" && (
+              <CommunityPage user={user} onSignIn={() => { resetAuthFields(); setAuthMode("login"); setShowAuth(true); }} />
+            )}
+
             {activePage === "faq" && (
               <FAQPage tariffs={tariffs} />
+            )}
+
+            {activePage === "admin" && isAdmin && (
+              <AdminPage authUserId={authUserId} />
             )}
               </Suspense>
           </main>
