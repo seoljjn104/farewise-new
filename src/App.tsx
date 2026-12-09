@@ -5,27 +5,31 @@ import type { AppState, Budget, PassengerType, Tariff, Trip, User, VehicleType }
 import { Sidebar, type NavId } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
-import { BottomSheet } from "./components/BottomSheet";
+const LandingPage = lazy(() => import("./pages/LandingPage").then((mod) => ({ default: mod.LandingPage })));
 const FareCheckPage = lazy(() => import("./pages/FareCheckPage").then((mod) => ({ default: mod.FareCheckPage })));
 const BudgetPage = lazy(() => import("./pages/BudgetPage").then((mod) => ({ default: mod.BudgetPage })));
 const TripLogPage = lazy(() => import("./pages/TripLogPage").then((mod) => ({ default: mod.TripLogPage })));
 const FAQPage = lazy(() => import("./pages/FAQPage").then((mod) => ({ default: mod.FAQPage })));
+const AdminPage = lazy(() => import("./pages/AdminPage").then((mod) => ({ default: mod.AdminPage })));
+const CommunityPage = lazy(() => import("./pages/CommunityPage").then((mod) => ({ default: mod.CommunityPage })));
 import { OTPVerify } from "./components/auth/OTPVerify";
 import { ResetPassword } from "./components/auth/ResetPassword";
 import { sendOtp, completeSignup, type OtpPurpose } from "./lib/otp";
 
 const STORAGE_KEY = "farewise_v2";
-const PAGE_FROM_PATH: Record<string, NavId> = { "/": "fare-check", "/fare-check": "fare-check", "/budget": "budget-planner", "/trips": "trip-log", "/faq": "faq", "/admin": "admin" };
-const PATH_FROM_PAGE: Record<string, string> = { "fare-check": "/", "budget-planner": "/budget", "trip-log": "/trips", "faq": "/faq", "admin": "/admin" };
+const PAGE_FROM_PATH: Record<string, NavId> = { "/": "home", "/home": "home", "/fare-check": "fare-check", "/budget": "budget-planner", "/trips": "trip-log", "/faq": "faq", "/admin": "admin" };
+const PATH_FROM_PAGE: Record<string, string> = { "home": "/", "fare-check": "/fare-check", "budget-planner": "/budget", "trip-log": "/trips", "faq": "/faq", "admin": "/admin" };
 
 const PAGE_TITLES: Record<NavId, string> = {
-  "fare-check": "Jeepney Fare Calculator | FareWise Metro Cebu",
+  "home": "FareWise Metro Cebu | Jeepney Fare Calculator",
+  "fare-check": "Calculate Fare | FareWise Metro Cebu",
   "budget-planner": "Budget Planner | FareWise Metro Cebu",
   "trip-log": "Trip Log | FareWise Metro Cebu",
   "faq": "Fare FAQ & Tariff Reference | FareWise Metro Cebu",
 };
 
 const PAGE_DESCRIPTIONS: Record<NavId, string> = {
+  "home": "FareWise helps Metro Cebu commuters estimate jeepney fares using road distance and published LTFRB fare matrix rates.",
   "fare-check": "Estimate official jeepney fares in Metro Cebu using road distance and LTFRB rates. Check fares, apply discounts, and plan your commute budget.",
   "budget-planner": "Plan your Metro Cebu commute budget. Set a fare allowance and track spending from logged jeepney trips.",
   "trip-log": "Review logged jeepney trips in Metro Cebu and compare official estimated fares with what you actually paid.",
@@ -147,7 +151,7 @@ export default function App() {
   const [tripsSaveError, setTripsSaveError] = useState<string | null>(null);
   const [tariffs] = useState<Record<VehicleType, Tariff>>(saved.tariffs ?? DEFAULT_TARIFFS);
 
-  const [activePage, setActivePage] = useState<NavId>(PAGE_FROM_PATH[window.location.pathname] ?? "fare-check");
+  const [activePage, setActivePage] = useState<NavId>(PAGE_FROM_PATH[window.location.pathname] ?? "home");
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [openFaq, setOpenFaq] = useState<string | null>("What are the current jeepney fares in Metro Cebu?");
@@ -238,7 +242,7 @@ export default function App() {
   }, [theme]);
   useEffect(() => {
     const onPop = () => {
-      const p = PAGE_FROM_PATH[window.location.pathname] ?? "fare-check";
+      const p = PAGE_FROM_PATH[window.location.pathname] ?? "home";
       setActivePage(p);
       applyPageMeta(p);
     };
@@ -497,6 +501,9 @@ export default function App() {
                 <div className="skel-line skel-short" style={{ width: "30%" }} />
               </div>
             }>
+              {activePage === "home" && (
+                <LandingPage onNavigate={navigateTo} />
+              )}
               {activePage === "fare-check" && (
               <FareCheckPage
                 user={user}
@@ -567,7 +574,7 @@ export default function App() {
               </Suspense>
           </main>
 
-          {activePage !== "fare-check" && (
+          {activePage !== "fare-check" && activePage !== "home" && (
             <footer className="site-footer" aria-label="Site footer">
               <div className="site-footer-inner">
                 <div className="site-footer-brand">

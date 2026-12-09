@@ -1,4 +1,4 @@
-type NavId = "fare-check" | "budget-planner" | "trip-log" | "faq";
+type NavId = "home" | "fare-check" | "community" | "budget-planner" | "trip-log" | "faq" | "admin";
 
 export function Sidebar(props: {
   active: NavId;
@@ -9,12 +9,17 @@ export function Sidebar(props: {
   onClose: () => void;
 }) {
   const items: Array<{ id: NavId; label: string; icon: string; badge?: number; authOnly?: boolean }> = [
+    { id: "home", label: "Home", icon: "home" },
     { id: "fare-check", label: "Fare Check", icon: "route" },
     { id: "budget-planner", label: "Budget Planner", icon: "wallet", authOnly: true },
     { id: "trip-log", label: "Trip Log", icon: "list", badge: props.tripCount || undefined, authOnly: true },
     { id: "faq", label: "Fare FAQ", icon: "help" },
   ];
-  const visibleItems = items.filter((item) => props.isSignedIn || !item.authOnly);
+  const visibleItems = items.filter((item) => {
+    if (item.adminOnly) return !!props.isAdmin;
+    if (item.authOnly) return props.isSignedIn;
+    return true;
+  });
 
   return (
     <>
@@ -52,6 +57,7 @@ export function Sidebar(props: {
 function NavIcon({ name }: { name: string }) {
   const c = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true as const };
   switch (name) {
+    case "home": return <svg {...c}><path d="M3 10.5 12 3l9 7.5" /><path d="M5.5 9.5V21h13V9.5" /><path d="M9.5 21v-6h5v6" /></svg>;
     case "route": return <svg {...c}><circle cx="6" cy="6" r="2" /><circle cx="18" cy="18" r="2" /><path d="M8 6h7a3 3 0 0 1 0 6H9a3 3 0 0 0 0 6h7" /></svg>;
     case "wallet": return <svg {...c}><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z" /><path d="M16 12h5" /></svg>;
     case "list": return <svg {...c}><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></svg>;

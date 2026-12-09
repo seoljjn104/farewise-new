@@ -1,186 +1,224 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
+import { CommuteMap } from "../components/CommuteMap";
+import { loadAdminRoutes, saveRoute, saveRoutePath, loadRoutePaths } from "../lib/routesRepo";
+import { snapPathToRoads } from "../lib/mapMatching";
+import type { TransitRoute } from "../lib/routes";
+import { loadAdminReports } from "../lib/communityRepo";
+import { REPORT_TYPE_LABELS, type CommunityReport, type ReportStatus } from "../lib/community";
 
-type FareRateRow = {
-  id: string;
-  vehicle_type: string;
-  base_fare: number;
-  included_km: number;
-  per_km: number;
-  discount_percent: number;
-  is_active: boolean;
-  updated_at: string;
-};
-
-type AuditRow = {
-  id: number;
-  action: string;
-  entity: string;
-  entity_id: string | null;
-  details: any;
-  created_at: string;
-};
+type FareRateRow = { id: string; vehicle_type: string; base_fare: number; included_km: number; per_km: number; discount_percent: number; is_active: boolean; updated_at: string; };
+type AuditRow = { id: number; action: string; entity: string; entity_id: string | null; details: any; created_at: string; };
 
 export function AdminPage(props: { authUserId: string | null }) {
+  const [tab, setTab] = useState<"fares"|"routes"|"community"|"audit">("routes");
   const [rates, setRates] = useState<FareRateRow[]>([]);
   const [logs, setLogs] = useState<AuditRow[]>([]);
+  const [routes, setRoutes] = useState<TransitRoute[]>([]);
+  const [reports, setReports] = useState<CommunityReport[]>([]);
+  const [selectedReportId, setSelectedReportId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [editing, setEditing] = useState<Partial<TransitRoute> & { oneWay?: boolean; isActive?: boolean }>({ area: "Cebu City", vehicleType: "traditional_jeepney", active: "active_or_inactive", oneWay: false, isActive: true });
+  const [dir, setDir] = useState<"outbound"|"inbound">("outbound");
+  const [outbound, setOutbound] = useState<{lat:number;lng:number}[]>([]);
+  const [inbound, setInbound] = useState<{lat:number;lng:number}[]>([]);
+
   async function load() {
-    if (!isSupabaseConfigured) {
-      setError("Supabase is not configured.");
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    const [ratesRes, logsRes] = await Promise.all([
+    if (!isSupabaseConfigured) { setError("Supabase is not configured."); setLoading(false); return; }
+    setLoading(true); setError(null);
+    const [ratesRes, logsRes, routesData, reportsData] = await Promise.all([
       supabase.from("fare_rates").select("*").order("vehicle_type", { ascending: true }),
       supabase.from("admin_audit_logs").select("id,action,entity,entity_id,details,created_at").order("created_at", { ascending: false }).limit(20),
+      loadAdminRoutes(),
+      loadAdminReports(),
     ]);
-    if (ratesRes.error) setError(ratesRes.error.message);
-    else setRates((ratesRes.data ?? []) as FareRateRow[]);
-    if (logsRes.error) console.warn("Failed to load audit logs", logsRes.error);
-    else setLogs((logsRes.data ?? []) as AuditRow[]);
-    setLoading(false);
+    if (!ratesRes.error) setRates((ratesRes.data ?? []) as FareRateRow[]);
+    if (!logsRes.error) setLogs((logsRes.data ?? []) as AuditRow[]);
+    setRoutes(routesData); setReports(reportsData); setLoading(false);
   }
-
   useEffect(() => { void load(); }, []);
 
-  function updateRate(id: string, patch: Partial<FareRateRow>) {
-    setRates((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  }
-
-  async function saveRate(rate: FareRateRow) {
+  function updateRate(id: string, patch: Partial<FareRateRow>) { setRates((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r))); }
+  async function saveFareRate(rate: FareRateRow) {
     if (!props.authUserId) return;
-    setSavingId(rate.id);
-    setStatus(null);
-    setError(null);
-    const payload = {
-      base_fare: Number(rate.base_fare),
-      included_km: Number(rate.included_km),
-      per_km: Number(rate.per_km),
-      discount_percent: Number(rate.discount_percent),
-      is_active: !!rate.is_active,
-      updated_at: new Date().toISOString(),
-      updated_by: props.authUserId,
-    };
+    setSavingId(rate.id); setStatus(null); setError(null);
+    const payload = { base_fare: Number(rate.base_fare), included_km: Number(rate.included_km), per_km: Number(rate.per_km), discount_percent: Number(rate.discount_percent), is_active: !!rate.is_active, updated_at: new Date().toISOString(), updated_by: props.authUserId };
     const { error: upErr } = await supabase.from("fare_rates").update(payload).eq("id", rate.id);
-    if (upErr) {
-      setError(upErr.message);
-      setSavingId(null);
-      return;
-    }
-    await supabase.from("admin_audit_logs").insert({
-      actor_user_id: props.authUserId,
-      action: "update_fare_rate",
-      entity: "fare_rates",
-      entity_id: rate.id,
-      details: { vehicle_type: rate.vehicle_type, ...payload },
-    });
-    setStatus(`Saved ${rate.vehicle_type} fare settings.`);
-    setSavingId(null);
-    await load();
+    if (upErr) { setError(upErr.message); setSavingId(null); return; }
+    await supabase.from("admin_audit_logs").insert({ actor_user_id: props.authUserId, action: "update_fare_rate", entity: "fare_rates", entity_id: rate.id, details: { vehicle_type: rate.vehicle_type, ...payload } });
+    setStatus(`Saved ${rate.vehicle_type} fare settings.`); setSavingId(null); await load();
   }
 
+  async function editRoute(r: TransitRoute) {
+    setEditing({ ...r, oneWay: false, isActive: r.active !== "unknown" });
+    const paths = await loadRoutePaths(r.id);
+    const toPts = (geom: any) => Array.isArray(geom?.coordinates) ? geom.coordinates.map((c:any)=>({lat:c[1], lng:c[0]})) : [];
+    setOutbound(toPts(paths.find(p=>p.direction==='outbound')?.snapped_geometry));
+    setInbound(toPts(paths.find(p=>p.direction==='inbound')?.snapped_geometry));
+    setDir("outbound");
+  }
+
+  function activePoints() { return dir === "outbound" ? outbound : inbound; }
+  function setActivePoints(next: {lat:number;lng:number}[]) { if (dir === "outbound") setOutbound(next); else setInbound(next); }
+  const selectedReport = useMemo(() => reports.find(r=>r.id===selectedReportId) ?? null, [reports, selectedReportId]);
+  const suggestedLine = useMemo(() => {
+    const g:any = selectedReport?.suggestedSnappedGeometry;
+    if (Array.isArray(g?.coordinates)) return g.coordinates.map((c:any)=>({lat:c[1], lng:c[0]}));
+    const pts:any[] = selectedReport?.suggestedDrawPoints || [];
+    return pts.map(p=>({lat:p.lat,lng:p.lng}));
+  }, [selectedReport]);
+
+  async function saveCurrentRoute() {
+    if (!props.authUserId) return;
+    if (!editing.code?.trim() || !editing.name?.trim()) { setError("Route code and name are required."); return; }
+    setSavingId("route"); setError(null); setStatus(null);
+    try {
+      const routeId = await saveRoute({
+        id: editing.id, code: editing.code!, name: editing.name!, area: (editing.area as any) || "Cebu City",
+        vehicleType: (editing.vehicleType as any) || "traditional_jeepney", notes: editing.notes || "", sourceUrl: editing.sourceUrl || "",
+        oneWay: !!editing.oneWay, isActive: editing.isActive !== false,
+      }, props.authUserId);
+      const outSnap = outbound.length >= 2 ? await snapPathToRoads(outbound) : { snapped: outbound, status: "fallback_unsnapped" as const };
+      if (outbound.length >= 2) await saveRoutePath(routeId, "outbound", outbound, outSnap.snapped, outSnap.status);
+      if (!editing.oneWay && inbound.length >= 2) {
+        const inSnap = await snapPathToRoads(inbound);
+        await saveRoutePath(routeId, "inbound", inbound, inSnap.snapped, inSnap.status);
+      }
+      await supabase.from("admin_audit_logs").insert({ actor_user_id: props.authUserId, action: "save_route", entity: "routes", entity_id: routeId, details: { code: editing.code, outboundPoints: outbound.length, inboundPoints: inbound.length } });
+      setStatus(`Saved route ${editing.code}.`); setEditing((p)=>({ ...p, id: routeId })); await load();
+    } catch (e:any) { setError(e.message || "Failed to save route."); }
+    finally { setSavingId(null); }
+  }
+
+  async function updateReportStatus(report: CommunityReport, next: ReportStatus) {
+    if (!props.authUserId) return;
+    setSavingId(report.id); setError(null);
+    const patch: any = { status: next, updated_at: new Date().toISOString() };
+    if (next === "resolved" || next === "applied" || next === "dismissed") patch.resolved_at = new Date().toISOString();
+    const { error: e } = await supabase.from("community_reports").update(patch).eq("id", report.id);
+    if (e) { setError(e.message); setSavingId(null); return; }
+    await supabase.from("admin_audit_logs").insert({ actor_user_id: props.authUserId, action: "update_report_status", entity: "community_reports", entity_id: report.id, details: { from: report.status, to: next, type: report.type } });
+    setStatus(`Report ${report.id.slice(0,8)} marked ${next}.`); setSavingId(null); await load();
+  }
+
+  const pts = activePoints();
   return (
     <main className="page-shell" id="main-content">
-      <div className="page-hero">
-        <div>
-          <p className="eyebrow">Admin</p>
-          <h1>Admin dashboard</h1>
-          <p className="hero-sub">Manage fare settings and review admin activity. Access is limited to admin accounts.</p>
-        </div>
-      </div>
-
+      <div className="page-hero"><div><p className="eyebrow">Admin</p><h1>Admin dashboard</h1><p className="hero-sub">Manage fare settings, draw jeepney routes (inbound/outbound), and moderate community reports.</p></div></div>
       {error && <div className="inline-note error" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
       {status && <div className="inline-note" role="status" style={{ marginBottom: 12 }}>{status}</div>}
+      <div style={{display:"flex", gap:8, marginBottom:16, flexWrap:"wrap"}}>
+        {(["routes","community","fares","audit"] as const).map(t => <button key={t} type="button" className={tab===t?"primary-btn":"ghost-btn"} onClick={()=>setTab(t)}>{t[0].toUpperCase()+t.slice(1)}</button>)}
+      </div>
 
-      <section className="planner-block" aria-labelledby="fare-rates-title">
-        <div className="block-head">
-          <div>
-            <div className="block-title" id="fare-rates-title">Fare rates</div>
-            <div className="block-sub">Update fare parameters used as the reference configuration. Changes are saved to the database and logged.</div>
+      {tab === "routes" && (
+        <section className="planner-block">
+          <div className="block-head"><div><div className="block-title">Route editor</div><div className="block-sub">Create/edit a route and draw the actual vehicle path. Click the map to add points. Save will snap the line to roads (Mapbox).</div></div><button type="button" className="ghost-btn" onClick={()=>void load()}>{loading?"Loading...":"Refresh"}</button></div>
+          <div className="route-layout">
+            <div style={{display:"grid", gap:10}}>
+              <label className="field-label">Existing route<select className="select" value={editing.id || ""} onChange={(e)=>{ const r=routes.find(x=>x.id===e.target.value); if(r) void editRoute(r); else { setEditing({ area:"Cebu City", vehicleType:"traditional_jeepney", active:"active_or_inactive", oneWay:false, isActive:true }); setOutbound([]); setInbound([]);} }}>
+                <option value="">New route</option>
+                {routes.map(r => <option key={r.id} value={r.id}>{r.code} - {r.name}</option>)}
+              </select></label>
+              <label className="field-label">Code<input className="search-input" value={editing.code||""} onChange={e=>setEditing(p=>({...p,code:e.target.value}))} placeholder="04L" /></label>
+              <label className="field-label">Name<input className="search-input" value={editing.name||""} onChange={e=>setEditing(p=>({...p,name:e.target.value}))} placeholder="Lahug to SM City Cebu" /></label>
+              <label className="field-label">Area<select className="select" value={editing.area||"Cebu City"} onChange={e=>setEditing(p=>({...p,area:e.target.value as any}))}><option>Cebu City</option><option>Mandaue City</option><option>Mactan Island</option></select></label>
+              <label style={{display:"inline-flex", gap:8, alignItems:"center"}}><input type="checkbox" checked={!!editing.oneWay} onChange={e=>setEditing(p=>({...p,oneWay:e.target.checked}))} /> One-way loop (no inbound)</label>
+              <label className="field-label">Notes<input className="search-input" value={editing.notes||""} onChange={e=>setEditing(p=>({...p,notes:e.target.value}))} /></label>
+              <div style={{display:"flex", gap:8, flexWrap:"wrap"}}>
+                <button type="button" className={dir==="outbound"?"primary-btn":"ghost-btn"} onClick={()=>setDir("outbound")}>Outbound ({outbound.length})</button>
+                {!editing.oneWay && <button type="button" className={dir==="inbound"?"primary-btn":"ghost-btn"} onClick={()=>setDir("inbound")}>Inbound ({inbound.length})</button>}
+                <button type="button" className="ghost-btn" onClick={()=>setActivePoints(pts.slice(0,-1))}>Undo point</button>
+                <button type="button" className="ghost-btn" onClick={()=>setActivePoints([])}>Clear direction</button>
+              </div>
+              <div className="muted" style={{fontSize:12}}>Drawing: <strong>{dir}</strong>. Click map to add route points. First click sets A marker; subsequent clicks extend the line.</div>
+              <button type="button" className="primary-btn" onClick={()=>void saveCurrentRoute()} disabled={savingId==="route"}>{savingId==="route"?"Saving...":"Save route + snapped paths"}</button>
+            </div>
+            <div>
+              <CommuteMap
+                origin={pts[0] ? { label: `${editing.code||"Route"} ${dir} start`, lat: pts[0].lat, lng: pts[0].lng } : null}
+                dest={pts.length>1 ? { label: `${editing.code||"Route"} ${dir} end`, lat: pts[pts.length-1].lat, lng: pts[pts.length-1].lng } : null}
+                routeLine={pts}
+                extraLine={suggestedLine}
+                extraLineColor="#c2410c"
+                pins={selectedReport ? [{lat:selectedReport.lat,lng:selectedReport.lng,color:"#c2410c",label:"!",title:"Reported location"}] : []}
+                activePick="origin"
+                onMapClick={(p)=>setActivePoints([...pts,p])}
+                onPick={(p)=>setActivePoints([...pts,p])}
+                onDragOrigin={(p)=>{ if(pts.length){ const n=[...pts]; n[0]=p; setActivePoints(n);} }}
+                onDragDest={(p)=>{ if(pts.length){ const n=[...pts]; n[n.length-1]=p; setActivePoints(n);} }}
+                onUseMyLocation={()=>{ navigator.geolocation?.getCurrentPosition(pos=>setActivePoints([...pts,{lat:pos.coords.latitude,lng:pos.coords.longitude}])); }}
+                onClear={()=>setActivePoints([])}
+                onSwap={()=>{}}
+                locating={false}
+              />
+              {selectedReport && <div className="inline-note" style={{marginTop:10}}><strong>Previewing report:</strong> {REPORT_TYPE_LABELS[selectedReport.type]} ({selectedReport.status}){selectedReport.locationLabel ? ` - ${selectedReport.locationLabel}` : ""}. Orange dashed line shows the suggested path.</div>}
+            </div>
           </div>
-          <button type="button" className="ghost-btn" onClick={() => void load()} disabled={loading}>{loading ? "Loading..." : "Refresh"}</button>
-        </div>
+        </section>
+      )}
 
-        {loading ? <p className="muted">Loading fare rates...</p> : (
-          <div style={{ display: "grid", gap: 12 }}>
-            {rates.map((rate) => (
-              <div key={rate.id} style={{ border: "1px solid var(--line)", borderRadius: 14, padding: 14, background: "var(--bg)" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}>
-                  <div>
-                    <strong style={{ textTransform: "capitalize" }}>{rate.vehicle_type}</strong>
-                    <div className="muted" style={{ fontSize: 12 }}>Last updated: {new Date(rate.updated_at).toLocaleString()}</div>
+      {tab === "community" && (
+        <section className="planner-block">
+          <div className="block-head"><div><div className="block-title">Community moderation</div><div className="block-sub">Review commuter reports. Flood/congestion expire after 24h. Route reports can be applied by editing the route.</div></div><button type="button" className="ghost-btn" onClick={()=>void load()}>{loading?"Loading...":"Refresh"}</button></div>
+          {reports.length===0 ? <div className="inline-note">No reports found.</div> : (
+            <div style={{display:"grid", gap:10}}>
+              {reports.map(r => (
+                <article key={r.id} style={{border:"1px solid var(--line)", borderRadius:14, padding:14, background:"var(--bg)"}}>
+                  <div style={{display:"flex", justifyContent:"space-between", gap:8, flexWrap:"wrap"}}>
+                    <strong>{REPORT_TYPE_LABELS[r.type]}</strong>
+                    <span className="muted" style={{fontSize:12}}>{r.status} • {new Date(r.createdAt).toLocaleString()}</span>
                   </div>
-                  <label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 13 }}>
-                    <input type="checkbox" checked={rate.is_active} onChange={(e) => updateRate(rate.id, { is_active: e.target.checked })} />
-                    Active
-                  </label>
-                </div>
-                <div className="ride-details-grid">
-                  <label className="field-label">Base fare (PHP)
-                    <input className="search-input" type="number" min="0" step="0.1" value={rate.base_fare} onChange={(e) => updateRate(rate.id, { base_fare: Number(e.target.value) })} />
-                  </label>
-                  <label className="field-label">Included km
-                    <input className="search-input" type="number" min="0" step="0.1" value={rate.included_km} onChange={(e) => updateRate(rate.id, { included_km: Number(e.target.value) })} />
-                  </label>
-                  <label className="field-label">Per km (PHP)
-                    <input className="search-input" type="number" min="0" step="0.1" value={rate.per_km} onChange={(e) => updateRate(rate.id, { per_km: Number(e.target.value) })} />
-                  </label>
-                  <label className="field-label">Discount %
-                    <input className="search-input" type="number" min="0" max="100" step="1" value={rate.discount_percent} onChange={(e) => updateRate(rate.id, { discount_percent: Number(e.target.value) })} />
-                  </label>
-                </div>
-                <div style={{ marginTop: 12, display: "flex", justifyContent: "flex-end" }}>
-                  <button type="button" className="primary-btn" onClick={() => void saveRate(rate)} disabled={savingId === rate.id}>
-                    {savingId === rate.id ? "Saving..." : "Save changes"}
-                  </button>
-                </div>
-              </div>
-            ))}
-            {rates.length === 0 && <p className="muted">No fare rate records found.</p>}
-          </div>
-        )}
-      </section>
+                  <div className="muted" style={{fontSize:12, marginTop:4}}>{r.locationLabel || r.area} {r.routeId ? `• route ${r.routeId.slice(0,8)}` : ""} {r.direction && r.direction!=="unknown" ? `• ${r.direction}` : ""}</div>
+                  <p style={{margin:"8px 0 0", lineHeight:1.7}}>{r.description}</p>
+                  <div style={{display:"flex", gap:8, flexWrap:"wrap", marginTop:10}}>
+                    {(["verified","resolved","dismissed","hidden","applied"] as ReportStatus[]).map(s => <button key={s} type="button" className="ghost-btn" disabled={savingId===r.id} onClick={()=>void updateReportStatus(r,s)}>{s}</button>)}
+                    {r.routeId && <button type="button" className="primary-btn" onClick={()=>{ const route=routes.find(x=>x.id===r.routeId); if(route) { void editRoute(route); setTab("routes"); } }}>Open route editor</button>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
-      <section className="planner-block" aria-labelledby="reports-title" style={{ marginTop: 16 }}>
-        <div className="block-head">
-          <div>
-            <div className="block-title" id="reports-title">Reports moderation</div>
-            <div className="block-sub">Proposal scope includes moderating commuter reports (e.g., flooding/traffic advisories). Reporting is not enabled in this build yet.</div>
-          </div>
-        </div>
-        <div className="inline-note">No report submissions yet. When the reports feature is added, submitted reports will appear here for admin review/moderation.</div>
-      </section>
+      {tab === "fares" && (
+        <section className="planner-block" aria-labelledby="fare-rates-title">
+          <div className="block-head"><div><div className="block-title" id="fare-rates-title">Fare rates</div><div className="block-sub">Update fare parameters used as the reference configuration.</div></div><button type="button" className="ghost-btn" onClick={() => void load()} disabled={loading}>{loading ? "Loading..." : "Refresh"}</button></div>
+          {loading ? <p className="muted">Loading fare rates...</p> : (
+            <div style={{ display: "grid", gap: 12 }}>
+              {rates.map((rate) => (
+                <div key={rate.id} style={{ border: "1px solid var(--line)", borderRadius: 14, padding: 14, background: "var(--bg)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", marginBottom: 10, flexWrap: "wrap" }}><div><strong style={{ textTransform: "capitalize" }}>{rate.vehicle_type}</strong><div className="muted" style={{ fontSize: 12 }}>Last updated: {new Date(rate.updated_at).toLocaleString()}</div></div><label style={{ display: "inline-flex", gap: 8, alignItems: "center", fontSize: 13 }}><input type="checkbox" checked={rate.is_active} onChange={(e) => updateRate(rate.id, { is_active: e.target.checked })} />Active</label></div>
+                  <div className="ride-details-grid">
+                    <label className="field-label">Base fare (PHP)<input className="search-input" type="number" min="0" step="0.1" value={rate.base_fare} onChange={(e) => updateRate(rate.id, { base_fare: Number(e.target.value) })} /></label>
+                    <label className="field-label">Included km<input className="search-input" type="number" min="0" step="0.1" value={rate.included_km} onChange={(e) => updateRate(rate.id, { included_km: Number(e.target.value) })} /></label>
+                    <label className="field-label">Per km (PHP)<input className="search-input" type="number" min="0" step="0.1" value={rate.per_km} onChange={(e) => updateRate(rate.id, { per_km: Number(e.target.value) })} /></label>
+                    <label className="field-label">Discount %<input className="search-input" type="number" min="0" max="100" step="1" value={rate.discount_percent} onChange={(e) => updateRate(rate.id, { discount_percent: Number(e.target.value) })} /></label>
+                  </div>
+                  <div style={{ marginTop: 12, display: "flex", justifyContent: "flex-end" }}><button type="button" className="primary-btn" onClick={() => void saveFareRate(rate)} disabled={savingId === rate.id}>{savingId === rate.id ? "Saving..." : "Save changes"}</button></div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
-      <section className="planner-block" aria-labelledby="audit-title" style={{ marginTop: 16 }}>
-        <div className="block-head">
-          <div>
-            <div className="block-title" id="audit-title">Audit log</div>
-            <div className="block-sub">Recent admin actions (latest 20).</div>
-          </div>
-        </div>
-        {logs.length === 0 ? <p className="muted">No admin actions logged yet.</p> : (
-          <div style={{ display: "grid", gap: 8 }}>
-            {logs.map((log) => (
-              <div key={log.id} style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "10px 12px", background: "var(--bg)" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                  <strong style={{ fontSize: 13 }}>{log.action}</strong>
-                  <span className="muted" style={{ fontSize: 12 }}>{new Date(log.created_at).toLocaleString()}</span>
-                </div>
-                <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-                  {log.entity}{log.entity_id ? ` • ${log.entity_id}` : ""}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      {tab === "audit" && (
+        <section className="planner-block" aria-labelledby="audit-title">
+          <div className="block-head"><div><div className="block-title" id="audit-title">Audit log</div><div className="block-sub">Recent admin actions (latest 20).</div></div></div>
+          {logs.length === 0 ? <p className="muted">No admin actions logged yet.</p> : (
+            <div style={{ display: "grid", gap: 8 }}>
+              {logs.map((log) => (<div key={log.id} style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "10px 12px", background: "var(--bg)" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}><strong style={{ fontSize: 13 }}>{log.action}</strong><span className="muted" style={{ fontSize: 12 }}>{new Date(log.created_at).toLocaleString()}</span></div><div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{log.entity}{log.entity_id ? ` • ${log.entity_id}` : ""}</div></div>))}
+            </div>
+          )}
+        </section>
+      )}
     </main>
   );
 }
+

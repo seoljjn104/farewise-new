@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { TransitRoute } from "../lib/routes";
 
 type Props = {
@@ -95,7 +95,6 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
             <option value="Cebu City">Cebu City</option>
             <option value="Mandaue City">Mandaue City</option>
             <option value="Mactan Island">Mactan Island (Lapu-Lapu)</option>
-            <option value="North Cebu">North Cebu</option>
           </select>
         </label>
       </div>
@@ -129,7 +128,7 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
                     </div>
                     <span className="route-area">{r.area}</span>
                   </div>
-                  <div className="route-stops"><span className="route-stops-label">Stops</span>{r.keyStops.join(" → ")}</div>
+                  <div className="route-stops"><span className="route-stops-label">Stops</span>{r.keyStops.join(" â†’ ")}</div>
                 </button>
               );
             })}
@@ -143,7 +142,7 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
           <div className="selected-route-head">
             <div>
               <div className="selected-route-label">Selected route</div>
-              <div className="selected-route-name">{selected.code} <span className="muted">· {selected.area}</span></div>
+              <div className="selected-route-name">{selected.code} <span className="muted">Â· {selected.area}</span></div>
             </div>
           </div>
 
@@ -164,7 +163,7 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
             </label>
           </div>
 
-          <div className="selected-route-stops"><strong>Stops:</strong> {selected.keyStops.join(" → ")}</div>
+          <div className="selected-route-stops"><strong>Stops:</strong> {selected.keyStops.join(" â†’ ")}</div>
           <div className="selected-route-note">{selected.notes}</div>
           <a className="selected-route-source" href={selected.sourceUrl} target="_blank" rel="noreferrer">Source: Cebu Bus Spotters route guide</a>
         </div>
@@ -172,3 +171,4 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
     </div>
   );
 }
+

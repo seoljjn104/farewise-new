@@ -18,15 +18,16 @@ function useIsMobile(breakpoint = 980) {
 function clamp(n: number, min: number, max: number) { return Math.max(min, Math.min(max, n)); }
 
 /**
- * Mobile freely-draggable bottom sheet + desktop collapsible drawer.
+ * Mobile freely-draggable bottom sheet + desktop collapsible drawer/panel.
  * - Mobile (<980px): drag to any height (collapsed peek -> full). Quick buttons jump to map/full.
- * - Desktop: renders as a normal panel with a collapse toggle.
+ * - Desktop: "drawer" = collapsible toggle; "panel" = always-visible (no extra presses).
  */
 export function BottomSheet(props: {
   title: string;
   subtitle?: string;
   desktopOpen: boolean;
   onDesktopToggle: () => void;
+  desktopMode?: "drawer" | "panel";
   snap?: Snap;
   onSnapChange?: (s: Snap) => void;
   headerExtra?: React.ReactNode;
@@ -114,6 +115,26 @@ export function BottomSheet(props: {
   }
 
   if (!isMobile) {
+    if (props.desktopMode === "panel") {
+      return (
+        <section className="desktop-panel" aria-label={props.title}>
+          <div className="desktop-panel-head">
+            <div className="desktop-panel-head-main">
+              <div className="desktop-panel-title">{props.title}</div>
+              {props.subtitle && <div className="desktop-panel-sub">{props.subtitle}</div>}
+            </div>
+          </div>
+          {props.headerExtra && (
+            <div className="desktop-panel-fare" aria-label="Fare summary">
+              {props.headerExtra}
+            </div>
+          )}
+          <div className="desktop-panel-body">
+            {props.children}
+          </div>
+        </section>
+      );
+    }
     return (
       <section className={"desktop-drawer " + (props.desktopOpen ? "open" : "closed")} aria-label={props.title}>
         <button

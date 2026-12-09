@@ -16,6 +16,7 @@ function makeMarkerEl(color: string, label: string) {
   return wrap;
 }
 
+type Pin = { lat: number; lng: number; color: string; label?: string; title?: string };
 type Props = {
   origin: Place | null;
   dest: Place | null;
@@ -29,6 +30,11 @@ type Props = {
   onClear: () => void;
   locating: boolean;
   loadingRoute?: boolean;
+  onMapClick?: (p: LatLng) => void;
+  pins?: Pin[];
+  extraLine?: LatLng[];
+  extraLineColor?: string;
+  fitKey?: string | number;
 };
 
 export function CommuteMap(props: Props) {
@@ -36,6 +42,7 @@ export function CommuteMap(props: Props) {
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const originMarkerRef = useRef<mapboxgl.Marker | null>(null);
   const destMarkerRef = useRef<mapboxgl.Marker | null>(null);
+  const pinMarkersRef = useRef<mapboxgl.Marker[]>([]);
   const propsRef = useRef(props);
   propsRef.current = props;
 
@@ -65,7 +72,9 @@ export function CommuteMap(props: Props) {
     });
 
     map.on("click", (e) => {
-      propsRef.current.onPick({ lat: e.lngLat.lat, lng: e.lngLat.lng });
+      const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
+      if (propsRef.current.onMapClick) propsRef.current.onMapClick(p);
+      else propsRef.current.onPick(p);
     });
 
     // keyboard/accessibility labels for controls
@@ -84,6 +93,8 @@ export function CommuteMap(props: Props) {
     return () => {
       originMarkerRef.current?.remove();
       destMarkerRef.current?.remove();
+      pinMarkersRef.current.forEach(m => m.remove());
+      pinMarkersRef.current = [];
       map.remove();
       mapRef.current = null;
     };
@@ -146,11 +157,42 @@ export function CommuteMap(props: Props) {
     else map.once("load", setData);
   }, [props.routeLine]);
 
+  // extra line (suggested/overlay)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const coords = (props.extraLine ?? []).map((p) => [p.lng, p.lat]);
+    const ensure = () => {
+      if (!map.getSource("extra-line")) {
+        map.addSource("extra-line", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [] } } });
+        map.addLayer({ id: "extra-line", type: "line", source: "extra-line", paint: { "line-color": props.extraLineColor || "#c2410c", "line-width": 4, "line-opacity": 0.8, "line-dasharray": [2, 1.5] } });
+      }
+      const src = map.getSource("extra-line") as mapboxgl.GeoJSONSource | undefined;
+      if (src) src.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } });
+      try { map.setPaintProperty("extra-line", "line-color", props.extraLineColor || "#c2410c"); } catch {}
+    };
+    if (map.isStyleLoaded()) ensure(); else map.once("load", ensure);
+  }, [props.extraLine, props.extraLineColor]);
+
+  // extra report/context pins
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    pinMarkersRef.current.forEach(m => m.remove());
+    pinMarkersRef.current = [];
+    for (const p of (props.pins ?? [])) {
+      const el = makeMarkerEl(p.color, p.label || "!");
+      if (p.title) el.title = p.title;
+      const marker = new mapboxgl.Marker({ element: el, anchor: "center" }).setLngLat([p.lng, p.lat]).addTo(map);
+      pinMarkersRef.current.push(marker);
+    }
+  }, [JSON.stringify(props.pins ?? [])]);
+
   // fit bounds
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const points = [props.origin, props.dest].filter(Boolean) as LatLng[];
+    const points = [props.origin, props.dest, ...(props.pins ?? []), ...(props.extraLine ?? [])].filter(Boolean) as LatLng[];
     if (points.length === 0) return;
     if (points.length === 1) {
       map.easeTo({ center: [points[0].lng, points[0].lat], zoom: 15, duration: 0 });
@@ -196,18 +238,18 @@ export function CommuteMap(props: Props) {
           </div>
         )}
 
-        <div className="map-float-controls">
-          <button className="map-ctrl" onClick={props.onUseMyLocation} disabled={props.locating} aria-label="Use my location">
+        <div className="map-float-controls" aria-label="Map actions">
+          <button className="map-ctrl" onClick={props.onUseMyLocation} disabled={props.locating} aria-label="Use my location" title="Use my location">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
-            {props.locating ? "Locating..." : "My location"}
+            <span className="map-ctrl-label">{props.locating ? "Locating..." : "My location"}</span>
           </button>
-          <button className="map-ctrl" onClick={props.onSwap} aria-label="Swap origin and destination">
+          <button className="map-ctrl" onClick={props.onSwap} aria-label="Swap origin and destination" title="Swap origin and destination">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M7 16l-4-4 4-4"/><path d="M3 12h14"/><path d="m17 8 4 4-4 4"/></svg>
-            Swap A/B
+            <span className="map-ctrl-label">Swap A/B</span>
           </button>
-          <button className="map-ctrl subtle" onClick={props.onClear} aria-label="Clear route">
+          <button className="map-ctrl subtle" onClick={props.onClear} aria-label="Clear route" title="Clear route">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-            Clear
+            <span className="map-ctrl-label">Clear</span>
           </button>
         </div>
       </div>

@@ -10,6 +10,9 @@ import { FareBanner } from "../components/FareBanner";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { BottomSheet } from "../components/BottomSheet";
 import { ALL_ROUTES, type TransitRoute, suggestRoutes } from "../lib/routes";
+import { loadRoutes } from "../lib/routesRepo";
+import { loadRouteAlerts } from "../lib/communityRepo";
+import { REPORT_TYPE_LABELS, reportSeverity, timeAgo, anonymousLabel, type CommunityReport } from "../lib/community";
 import { passengerLabel } from "../lib/passenger";
 
 function uid() { return Math.random().toString(36).slice(2, 10); }
@@ -20,6 +23,7 @@ type Props = {
   tariffs: Record<VehicleType, Tariff>;
   onLogTrip: (trip: Omit<Trip, "id" | "at">) => void;
   onSignIn: () => void;
+  onOpenCommunity?: (routeId?: string) => void;
   budget?: { period: "daily" | "weekly" | "monthly"; amount: number };
   spent?: number;
   budgetThreshold?: number;
@@ -39,7 +43,7 @@ function loadSavedPlaces(authUserId: string | null): SavedPlace[] {
   }
 }
 
-export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, budget, spent = 0, budgetThreshold = 80 }: Props) {
+export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, onOpenCommunity, budget, spent = 0, budgetThreshold = 80 }: Props) {
   const [originQuery, setOriginQuery] = useState("");
   const [destQuery, setDestQuery] = useState("");
   const [origin, setOrigin] = useState<Place | null>(null);
@@ -50,7 +54,10 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
   const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>(() => loadSavedPlaces(authUserId));
   const [routeLine, setRouteLine] = useState<LatLng[]>([]);
   const [routeDistanceKm, setRouteDistanceKm] = useState<number | null>(null);
-  const suggestions = useMemo(() => (origin && dest ? suggestRoutes(ALL_ROUTES, origin.label, dest.label, 3) : []), [origin, dest]);
+  const [routes, setRoutes] = useState<TransitRoute[]>(ALL_ROUTES);
+  const [routeAlerts, setRouteAlerts] = useState<CommunityReport[]>([]);
+  useEffect(() => { void loadRoutes().then(setRoutes); }, []);
+  const suggestions = useMemo(() => (origin && dest ? suggestRoutes(routes, origin.label, dest.label, 3) : []), [origin, dest, routes]);
   const [distanceKm, setDistanceKm] = useState(0);
   const [vehicleType, setVehicleType] = useState<VehicleType>("traditional_jeepney");
   const [rideOnStop, setRideOnStop] = useState("");
@@ -231,6 +238,8 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
     setSelectedRoute(route);
     setRideOnStop("");
     setDropOffStop("");
+    if (route) void loadRouteAlerts(route.id).then(setRouteAlerts);
+    else setRouteAlerts([]);
   }
 
   function handleRideOnSelect(stop: string) {
@@ -242,35 +251,8 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
     if (selectedRoute && rideOnStop && stop) void autoFillFromStops(rideOnStop, stop);
   }
 
-  function handleStartFareCheck() {
-    setDesktopPanelOpen(true);
-    setSheetSnap("expanded");
-    setActivePick("origin");
-    window.setTimeout(() => {
-      const input = document.querySelector('.place-input.active input[aria-label="Origin"], input[aria-label="Origin"]') as HTMLInputElement | null;
-      input?.focus({ preventScroll: false });
-      input?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 140);
-  }
-
   return (
     <div className="fare-check">
-      <section className="fare-hero" aria-label="FareWise introduction">
-        <div className="fare-hero-inner">
-          <div className="fare-hero-copy">
-            <p className="fare-hero-kicker">Metro Cebu jeepney fares</p>
-            <h1 className="fare-hero-title">Know your fare before you ride.</h1>
-            <p className="fare-hero-sub">FareWise estimates jeepney fares in Metro Cebu using road distance and published LTFRB fare matrix rates. Pick your route, check the fare, and plan your commute budget.</p>
-          </div>
-          <div className="fare-hero-actions">
-            <button type="button" className="hero-primary-btn" onClick={handleStartFareCheck}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-              Calculate a fare
-            </button>
-            <a className="hero-secondary-link" href="/faq" onClick={(e) => { e.preventDefault(); window.history.pushState({}, "", "/faq"); window.dispatchEvent(new PopStateEvent("popstate")); }}>See fare rates &amp; FAQ</a>
-          </div>
-        </div>
-      </section>
       <div className="fare-check-top">
         <FareBanner
           total={breakdown?.total ?? null}
@@ -300,73 +282,20 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
       </div>
 
       <div className={"workspace workspace-map-first sheet-" + sheetSnap}>
-        <div className="workspace-map">
-          <ErrorBoundary fallback={<div className="map-panel" style={{ minHeight: "380px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)" }}>Map temporarily unavailable.</div>}>
-            <CommuteMap
-              origin={origin} dest={dest} routeLine={routeLine} activePick={activePick}
-              onPick={(p) => void applyPoint(activePick, p)}
-              onDragOrigin={(p) => void applyPoint("origin", p, { debounce: true })}
-              onDragDest={(p) => void applyPoint("dest", p, { debounce: true })}
-              onUseMyLocation={useMyLocation}
-              onSwap={swapPoints}
-              onClear={clearAll}
-              locating={locating}
-              loadingRoute={loadingRoute}
-            />
-          </ErrorBoundary>
-        </div>
         <div className="workspace-controls">
           <BottomSheet
             title="Trip details"
             subtitle="Route, passenger, and fare options"
             desktopOpen={desktopPanelOpen}
             onDesktopToggle={() => setDesktopPanelOpen((v) => !v)}
+            desktopMode="panel"
             snap={sheetSnap}
             onSnapChange={setSheetSnap}
-            desktopCollapsedPreview={(
-              <div className="drawer-collapsed-card">
-                <div className="drawer-collapsed-fare">
-                  <div>
-                    <div className="drawer-collapsed-label">Estimated fare</div>
-                    <div className="drawer-collapsed-amount">{breakdown ? formatPeso(breakdown.total) : "PHP 0.00"}</div>
-                  </div>
-                  <div className="drawer-collapsed-meta">
-                    <span>{totalDistance > 0 ? `${totalDistance.toFixed(2)} km` : "No distance yet"}</span>
-                    <span>{passengerType === "regular" ? "Regular" : `${passengerLabel(passengerType)} (20% off)`}</span>
-                  </div>
-                </div>
-                <div className="drawer-collapsed-status">
-                  <div className="drawer-collapsed-status-row">
-                    <span className={`status-dot ${origin ? "ok" : ""}`} aria-hidden="true"></span>
-                    <span>{origin ? "Origin set" : "Set point A (origin)"}</span>
-                  </div>
-                  <div className="drawer-collapsed-status-row">
-                    <span className={`status-dot ${dest ? "ok" : ""}`} aria-hidden="true"></span>
-                    <span>{dest ? "Destination set" : "Set point B (destination)"}</span>
-                  </div>
-                  <div className="drawer-collapsed-status-row">
-                    <span className={`status-dot ${selectedRoute ? "ok" : ""}`} aria-hidden="true"></span>
-                    <span>{selectedRoute ? `Route: ${selectedRoute.code}` : "Choose a jeepney route for a better estimate"}</span>
-                  </div>
-                </div>
-                <button type="button" className="primary-btn drawer-collapsed-open" onClick={() => setDesktopPanelOpen(true)}>
-                  Open trip details
-                </button>
-                <div className="drawer-collapsed-tips">
-                  <div className="drawer-collapsed-tips-title">Quick tips</div>
-                  <ul>
-                    <li>Use <strong>My location</strong> to set your starting point faster.</li>
-                    <li>Select a jeepney route to get a more realistic fare estimate.</li>
-                    <li>Log trips after riding to track your daily budget.</li>
-                  </ul>
-                </div>
-              </div>
-            )}
-            headerExtra={(
+                        headerExtra={(
               <div className="sheet-fare-compact">
                 <strong>{breakdown ? formatPeso(breakdown.total) : "PHP 0.00"}</strong>
                 <span className="dot" aria-hidden="true">•</span>
-                <span>{totalDistance > 0 ? `${totalDistance.toFixed(2)} km` : "—"}</span>
+                <span>{totalDistance > 0 ? `${totalDistance.toFixed(2)} km` : "Set a route"}</span>
                 <span className="dot" aria-hidden="true">•</span>
                 <span className="muted">{passengerType === "regular" ? "Regular" : `${passengerLabel(passengerType)} (20% off)`}</span>
               </div>
@@ -423,15 +352,29 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
               </div>
 
               <div className="desktop-step-label desktop-label-route" aria-hidden="true">Jeepney route</div>
-              <div className="desktop-block-route"><RouteSelector
-                routes={ALL_ROUTES}
-                selected={selectedRoute}
-                rideOnStop={rideOnStop}
-                dropOffStop={dropOffStop}
-                onSelect={handleRouteSelect}
-                onRideOnChange={handleRideOnSelect}
-                onDropOffChange={handleDropOffSelect}
-              /></div>
+              <div className="desktop-block-route">
+                {selectedRoute && routeAlerts.length > 0 && (
+                  <div className={reportSeverity(routeAlerts[0].type) === "warning" ? "inline-note error" : "inline-note"} role="status" style={{ marginBottom: 10 }}>
+                    <strong>{REPORT_TYPE_LABELS[routeAlerts[0].type]}</strong>: {routeAlerts[0].description || "Community-reported issue on this route."}
+                    <div className="muted" style={{fontSize:12, marginTop:4}}>
+                      {anonymousLabel()} • {routeAlerts[0].status} • {timeAgo(routeAlerts[0].createdAt)} • {routeAlerts.length} active report{routeAlerts.length===1?"":"s"}
+                    </div>
+                    <div style={{display:"flex", gap:8, flexWrap:"wrap", marginTop:8}}>
+                      <button type="button" className="ghost-btn" onClick={()=>onOpenCommunity?.(selectedRoute.id)}>View reports</button>
+                      <button type="button" className="ghost-btn" onClick={()=>onOpenCommunity?.(selectedRoute.id)}>Report issue on this route</button>
+                    </div>
+                  </div>
+                )}
+                <RouteSelector
+                  routes={routes}
+                  selected={selectedRoute}
+                  rideOnStop={rideOnStop}
+                  dropOffStop={dropOffStop}
+                  onSelect={handleRouteSelect}
+                  onRideOnChange={handleRideOnSelect}
+                  onDropOffChange={handleDropOffSelect}
+                />
+              </div>
 
               <div className="planner-block desktop-block-ride">
                 <div className="block-head">
@@ -498,33 +441,25 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
             </div>
           </BottomSheet>
         </div>
+
+        <div className="workspace-map">
+          <ErrorBoundary fallback={<div className="map-panel" style={{ minHeight: "380px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)" }}>Map temporarily unavailable.</div>}>
+            <CommuteMap
+              origin={origin} dest={dest} routeLine={routeLine} activePick={activePick}
+              onPick={(p) => void applyPoint(activePick, p)}
+              onDragOrigin={(p) => void applyPoint("origin", p, { debounce: true })}
+              onDragDest={(p) => void applyPoint("dest", p, { debounce: true })}
+              onUseMyLocation={useMyLocation}
+              onSwap={swapPoints}
+              onClear={clearAll}
+              locating={locating}
+              loadingRoute={loadingRoute}
+              pins={routeAlerts.filter(r=>Number.isFinite(r.lat)&&Number.isFinite(r.lng)).slice(0,8).map(r=>({lat:r.lat,lng:r.lng,color:r.type==="flood"?"#1d4ed8":r.type==="congestion"?"#b45309":"#7c3aed",label:"!",title:REPORT_TYPE_LABELS[r.type]}))}
+            />
+          </ErrorBoundary>
+        </div>
       </div>
 
-      <section className="fare-about" aria-labelledby="about-farewise-heading">
-        <div className="fare-about-grid">
-          <article className="fare-about-card">
-            <div className="fare-about-label">What it is</div>
-            <h2 id="about-farewise-heading">FareWise Metro Cebu</h2>
-            <p>FareWise is a commuter tool for Metro Cebu. It helps you estimate jeepney fares and understand how much a trip may cost before you ride.</p>
-          </article>
-          <article className="fare-about-card">
-            <div className="fare-about-label">How it works</div>
-            <h2>Distance + LTFRB rates</h2>
-            <p>Choose an origin and destination on the map or by search. FareWise estimates road distance, then applies the selected jeepney fare matrix and any eligible discount.</p>
-          </article>
-          <article className="fare-about-card">
-            <div className="fare-about-label">What you need</div>
-            <h2>Route and passenger type</h2>
-            <p>Enter where you're coming from and where you're going. Select Traditional or Modern jeepney, then choose Regular, Student, Senior, or PWD passenger type.</p>
-          </article>
-          <article className="fare-about-card">
-            <div className="fare-about-label">Good to know</div>
-            <h2>Estimate, not an official receipt</h2>
-            <p>FareWise is an independent tool and is not affiliated with LTFRB. Actual fares can differ due to route changes, detours, or updated fare boards. Verify with the latest official LTFRB matrix.</p>
-          </article>
-        </div>
-        <p className="fare-about-disclaimer">Coverage includes Metro Cebu areas such as Cebu City, Mandaue, Lapu-Lapu, Consolacion, and Talisay. Map and place results depend on available OpenStreetMap and routing data.</p>
-      </section>
     </div>
   );
 }
