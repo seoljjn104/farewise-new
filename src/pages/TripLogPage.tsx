@@ -66,7 +66,7 @@ export function TripLogPage({ user, trips, tripQuery, setTripQuery, tripFilter, 
       )}
       {user && (
         <>
-          <div className="kpi-grid">
+          <div className="kpi-grid trip-kpi-grid">
             <div className="kpi-card">
               <div className="kpi-label">Trips logged</div>
               <div className="kpi-value">{trips.length}</div>
@@ -92,20 +92,23 @@ export function TripLogPage({ user, trips, tripQuery, setTripQuery, tripFilter, 
           {deleteError && <div className="inline-note error" role="alert">{deleteError}</div>}
 
           <div className="panel">
-            <div className="panel-head">
+            <div className="panel-head trip-log-head">
               <div>
                 <h2>Trip log</h2>
                 <p>Official fare vs what you paid.</p>
               </div>
-              {trips.length > 0 && <button className="ghost-btn small" onClick={onClearLog}>Clear log</button>}
+              <div className="trip-log-head-actions">
+                <span className="trip-log-count">{filtered.length} shown</span>
+                {trips.length > 0 && <button className="ghost-btn small" onClick={onClearLog}>Clear log</button>}
+              </div>
             </div>
             <div className="panel-body">
               <div className="log-controls">
                 <label className="search-field">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/></svg>
-                  <input value={tripQuery} onChange={(e) => setTripQuery(e.target.value)} placeholder="Search route or passenger type..." />
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M20 20l-3.5-3.5"/></svg>
+                  <input value={tripQuery} onChange={(e) => setTripQuery(e.target.value)} placeholder="Search route or passenger type..." aria-label="Search trips" />
                 </label>
-                <select className="filter-select" value={tripFilter} onChange={(e) => setTripFilter(e.target.value as any)}>
+                <select className="filter-select" value={tripFilter} onChange={(e) => setTripFilter(e.target.value as any)} aria-label="Filter by passenger type">
                   <option value="all">All passengers</option>
                   <option value="regular">Regular</option>
                   <option value="student">Student</option>
@@ -117,45 +120,92 @@ export function TripLogPage({ user, trips, tripQuery, setTripQuery, tripFilter, 
               {filtered.length === 0 ? (
                 <div className="empty-state">{trips.length === 0 ? "No trips logged yet. Calculate a fare on Fare Check, then log it." : "No trips match your search/filter."}</div>
               ) : (
-                <div className="trip-table-wrap">
-                  <table className="trip-table">
-                    <thead>
-                      <tr><th>Route</th><th>Jeepney route</th><th>Date & time</th><th>Distance</th><th>Passenger</th><th>Official</th><th>Paid</th><th>Difference</th></tr>
-                    </thead>
-                    <tbody>
-                      {filtered.slice(0, 30).map((t) => {
-                        const diff = round2(t.amountPaid - t.fare);
-                        return (
-                          <tr key={t.id}>
-                            <td className="route-cell">
-                              <span className="route-from">{t.origin}</span>
-                              <span className="route-arrow">→</span>
-                              <span className="route-to">{t.destination}</span>
-                            </td>
-                            <td className="muted">{t.routeCode || "—"}</td>
-                            <td className="muted nowrap">{new Date(t.at).toLocaleString()}</td>
-                            <td className="num">{t.distanceKm.toFixed(2)} km</td>
-                            <td><span className={"ptype-badge " + t.passengerType}>{passengerLabel(t.passengerType)}</span></td>
-                            <td className="num">{formatPeso(t.fare)}</td>
-                            <td className="num">{formatPeso(t.amountPaid)}</td>
-                            <td>
-                              <span className={"diff-pill " + (diff > 0 ? "over" : diff < 0 ? "under" : "even")}>
-                                {diff === 0 ? formatPeso(0) : (diff > 0 ? "+" : "−") + formatPeso(Math.abs(diff))}
-                              </span>
-                              {!pendingDeletes.has(t.id) ? (
+                <>
+                  <div className="trip-cards" aria-label="Trip log entries">
+                    {filtered.slice(0, 30).map((t) => {
+                      const diff = round2(t.amountPaid - t.fare);
+                      const deleting = pendingDeletes.has(t.id);
+                      return (
+                        <article className="trip-card" key={t.id}>
+                          <div className="trip-card-top">
+                            <div className="trip-card-route">
+                              <div className="trip-card-locations">
+                                <span className="trip-card-from">{t.origin}</span>
+                                <span className="route-arrow" aria-hidden="true">→</span>
+                                <span className="trip-card-to">{t.destination}</span>
+                              </div>
+                              <div className="trip-card-meta">
+                                <span>{new Date(t.at).toLocaleString()}</span>
+                                <span className="meta-dot" aria-hidden="true">•</span>
+                                <span>{t.distanceKm.toFixed(2)} km</span>
+                                {t.routeCode ? <><span className="meta-dot" aria-hidden="true">•</span><span>Route {t.routeCode}</span></> : null}
+                              </div>
+                            </div>
+                            <div className="trip-card-top-actions">
+                              <span className={"ptype-badge " + t.passengerType}>{passengerLabel(t.passengerType)}</span>
+                              {!deleting ? (
                                 <button type="button" className="delete-trip-btn" onClick={() => void deleteTrip(t.id)} aria-label={`Delete trip ${t.origin} to ${t.destination}`}>
                                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6zM8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                                 </button>
-                              ) : (
-                                <span className="muted" style={{ fontSize: 11 }}>Deleting…</span>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                              ) : <span className="muted trip-deleting">Deleting…</span>}
+                            </div>
+                          </div>
+                          <div className="trip-card-metrics">
+                            <div className="trip-metric"><span className="trip-metric-label">Official</span><strong className="trip-metric-value">{formatPeso(t.fare)}</strong></div>
+                            <div className="trip-metric"><span className="trip-metric-label">Paid</span><strong className="trip-metric-value">{formatPeso(t.amountPaid)}</strong></div>
+                            <div className="trip-metric"><span className="trip-metric-label">Difference</span>
+                              <span className={"diff-pill " + (diff > 0 ? "over" : diff < 0 ? "under" : "even")}>
+                                {diff === 0 ? formatPeso(0) : (diff > 0 ? "+" : "−") + formatPeso(Math.abs(diff))}
+                              </span>
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+
+                  <div className="trip-table-wrap trip-table-desktop">
+                    <table className="trip-table">
+                      <thead>
+                        <tr><th>Route</th><th>Jeepney route</th><th>Date & time</th><th>Distance</th><th>Passenger</th><th>Official</th><th>Paid</th><th>Difference</th><th></th></tr>
+                      </thead>
+                      <tbody>
+                        {filtered.slice(0, 30).map((t) => {
+                          const diff = round2(t.amountPaid - t.fare);
+                          return (
+                            <tr key={t.id}>
+                              <td className="route-cell">
+                                <span className="route-from">{t.origin}</span>
+                                <span className="route-arrow">→</span>
+                                <span className="route-to">{t.destination}</span>
+                              </td>
+                              <td className="muted">{t.routeCode || "—"}</td>
+                              <td className="muted nowrap">{new Date(t.at).toLocaleString()}</td>
+                              <td className="num">{t.distanceKm.toFixed(2)} km</td>
+                              <td><span className={"ptype-badge " + t.passengerType}>{passengerLabel(t.passengerType)}</span></td>
+                              <td className="num">{formatPeso(t.fare)}</td>
+                              <td className="num">{formatPeso(t.amountPaid)}</td>
+                              <td>
+                                <span className={"diff-pill " + (diff > 0 ? "over" : diff < 0 ? "under" : "even")}>
+                                  {diff === 0 ? formatPeso(0) : (diff > 0 ? "+" : "−") + formatPeso(Math.abs(diff))}
+                                </span>
+                              </td>
+                              <td className="trip-table-action">
+                                {!pendingDeletes.has(t.id) ? (
+                                  <button type="button" className="delete-trip-btn" onClick={() => void deleteTrip(t.id)} aria-label={`Delete trip ${t.origin} to ${t.destination}`}>
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6zM8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                                  </button>
+                                ) : (
+                                  <span className="muted" style={{ fontSize: 11 }}>Deleting…</span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
           </div>

@@ -6,13 +6,13 @@ const MAPBOX_TOKEN = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
 const CEBU_CENTER: [number, number] = [123.8854, 10.3157];
 const MAP_STYLE = "mapbox://styles/mapbox/streets-v12";
 
-function makeMarkerEl(color: string, label: string) {
+function makeMarkerEl(color: string, label: string, ariaLabel?: string, text?: string) {
   const wrap = document.createElement("div");
   wrap.style.display = "flex";
   wrap.style.alignItems = "center";
   wrap.style.transform = "translate(-14px,-14px)";
-  wrap.innerHTML = `<div style="width:28px;height:28px;border-radius:999px;background:${color};border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.28);display:grid;place-items:center;color:white;font:700 11px/1 Outfit,sans-serif">${label}</div>`;
-  wrap.setAttribute("aria-label", label === "A" ? "Origin marker" : "Destination marker");
+  wrap.innerHTML = `<div style="width:28px;height:28px;border-radius:999px;background:${color};border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.28);display:grid;place-items:center;color:white;font:700 11px/1 Outfit,sans-serif">${text ?? label}</div>`;
+  wrap.setAttribute("aria-label", ariaLabel || (label === "A" ? "Origin marker" : label === "B" ? "Destination marker" : `${label} marker`));
   return wrap;
 }
 
@@ -35,9 +35,19 @@ type Props = {
   extraLine?: LatLng[];
   extraLineColor?: string;
   fitKey?: string | number;
+  originLabel?: string;
+  destLabel?: string;
+  mapTitle?: string;
+  mapHelpText?: string;
+  activePickLabel?: string;
+  showABControls?: boolean;
 };
 
 export function CommuteMap(props: Props) {
+  const showAB = props.showABControls !== false;
+  const originLabel = props.originLabel ?? "Origin (A)";
+  const destLabel = props.destLabel ?? "Destination (B)";
+  const mapTitle = props.mapTitle ?? "Route map";
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const originMarkerRef = useRef<mapboxgl.Marker | null>(null);
@@ -108,7 +118,7 @@ export function CommuteMap(props: Props) {
     if (props.origin) {
       const lngLat: [number, number] = [props.origin.lng, props.origin.lat];
       if (!originMarkerRef.current) {
-        const marker = new mapboxgl.Marker({ element: makeMarkerEl("#0f766e", "A"), draggable: true, anchor: "center" })
+        const marker = new mapboxgl.Marker({ element: makeMarkerEl("#0f766e", "A", `${originLabel} marker`, originLabel === "Report pin" ? "P" : "A"), draggable: true, anchor: "center" })
           .setLngLat(lngLat)
           .addTo(map);
         marker.on("dragend", () => {
@@ -127,7 +137,7 @@ export function CommuteMap(props: Props) {
     if (props.dest) {
       const lngLat: [number, number] = [props.dest.lng, props.dest.lat];
       if (!destMarkerRef.current) {
-        const marker = new mapboxgl.Marker({ element: makeMarkerEl("#b86b2c", "B"), draggable: true, anchor: "center" })
+        const marker = new mapboxgl.Marker({ element: makeMarkerEl("#b86b2c", "B", `${destLabel} marker`, destLabel === "Line end" ? "E" : "B"), draggable: true, anchor: "center" })
           .setLngLat(lngLat)
           .addTo(map);
         marker.on("dragend", () => {
@@ -203,17 +213,26 @@ export function CommuteMap(props: Props) {
     map.fitBounds(bounds, { padding: 60, duration: 0 });
   }, [props.origin?.lat, props.origin?.lng, props.dest?.lat, props.dest?.lng]);
 
+  const defaultHelp = props.origin && props.dest
+    ? "Route ready. Drag pins to adjust, or use the search fields in Trip details."
+    : props.activePick === "origin"
+      ? "Set point A by clicking the map or by using the origin search field in Trip details."
+      : "Set point B by clicking the map or by using the destination search field in Trip details.";
+  const helpText = props.mapHelpText ?? defaultHelp;
+  const activeLabel = props.activePickLabel ?? (props.activePick === "origin" ? `Setting ${originLabel}` : `Setting ${destLabel}`);
+  const statusLabel = props.activePickLabel ?? (props.origin && props.dest ? "Route ready" : activeLabel);
+
   return (
-    <div className="map-panel" role="region" aria-label="Route map">
+    <div className="map-panel" role="region" aria-label={mapTitle}>
       <div className="map-panel-top">
         <div className="map-panel-title-wrap">
-          <div className="map-panel-title">Route map</div>
+          <div className="map-panel-title">{mapTitle}</div>
           <div className="map-panel-sub" id="map-help-text">
-            {props.origin && props.dest ? "Route ready. Drag pins to adjust, or use the search fields in Trip details." : props.activePick === "origin" ? "Set point A by clicking the map or by using the origin search field in Trip details." : "Set point B by clicking the map or by using the destination search field in Trip details."}
-            <span className="map-status-inline"> · A {props.origin ? "set" : "not set"} / B {props.dest ? "set" : "not set"}</span>
+            {helpText}
+            {showAB && <span className="map-status-inline"> · A {props.origin ? "set" : "not set"} / B {props.dest ? "set" : "not set"}</span>}
           </div>
         </div>
-        <div className="map-active-pill" aria-live="polite"><span className={"mini-dot " + (props.activePick === "origin" ? "a" : "b")} />{props.activePick === "origin" ? "Setting Origin (A)" : "Setting Destination (B)"}</div>
+        <div className="map-active-pill" aria-live="polite"><span className={"mini-dot " + (props.activePick === "origin" ? "a" : "b")} />{activeLabel}</div>
       </div>
 
       <div className="map-canvas" aria-describedby="map-help-text">
@@ -228,7 +247,7 @@ export function CommuteMap(props: Props) {
 
         <div className="map-mode-pill" aria-live="polite">
           <span className={"mini-dot " + (props.activePick === "origin" ? "a" : "b")} />
-          {props.origin && props.dest ? "Route ready" : (props.activePick === "origin" ? "Setting Origin (A)" : "Setting Destination (B)")}
+          {statusLabel}
         </div>
 
         {props.loadingRoute && (
@@ -243,11 +262,11 @@ export function CommuteMap(props: Props) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
             <span className="map-ctrl-label">{props.locating ? "Locating..." : "My location"}</span>
           </button>
-          <button className="map-ctrl" onClick={props.onSwap} aria-label="Swap origin and destination" title="Swap origin and destination">
+          {showAB && <button className="map-ctrl" onClick={props.onSwap} aria-label="Swap origin and destination" title="Swap origin and destination">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M7 16l-4-4 4-4"/><path d="M3 12h14"/><path d="m17 8 4 4-4 4"/></svg>
             <span className="map-ctrl-label">Swap A/B</span>
-          </button>
-          <button className="map-ctrl subtle" onClick={props.onClear} aria-label="Clear route" title="Clear route">
+          </button>}
+          <button className="map-ctrl subtle" onClick={props.onClear} aria-label={showAB ? "Clear route" : "Clear map"} title={showAB ? "Clear route" : "Clear map"}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
             <span className="map-ctrl-label">Clear</span>
           </button>
