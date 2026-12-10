@@ -84,7 +84,7 @@ export function CommunityPage(props: { isSignedIn: boolean; onSubmitReport: () =
             {visibleReports.map((r) => {
               const icon = REPORT_ICONS[r.type];
               return (
-                <article key={r.id} className={"community-report-card" + (selected?.id===r.id ? " active" : "")} onClick={() => setSelected(r)} role="button" tabIndex={0} onKeyDown={(e)=>{ if(e.key==="Enter"||e.key===" ") { e.preventDefault(); setSelected(r); } }}>
+                <article key={r.id} className={"community-report-card" + (selected?.id===r.id ? " active" : "")} onClick={() => props.onViewOnMap?.(r)} role="button" tabIndex={0} onKeyDown={(e)=>{ if(e.key==="Enter"||e.key===" ") { e.preventDefault(); props.onViewOnMap?.(r); } }}>
                   <div className="community-report-top">
                     <div className="community-report-type">
                       <span className={"community-report-icon " + r.type} aria-hidden="true">{icon}</span>

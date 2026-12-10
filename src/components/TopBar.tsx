@@ -137,12 +137,12 @@ export function TopBar(props: {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 4.5l-7.4 12.8A2 2 0 0 0 4.6 20h14.8a2 2 0 0 0 1.7-2.7l-7.4-12.8a2 2 0 0 0-3.4 0Z"/></svg>
             </button>
             {alertsOpen && (
-              <div role="menu" aria-label="Community alerts" style={{ ...panelStyle, width: 320, right: 0 }}>
+              <div role="menu" aria-label="Community alerts" style={{ ...panelStyle, width: "min(320px, calc(100vw - 24px))", right: 0 }}>
                 <p style={headingStyle}>Community alerts</p>
                 {alerts.length === 0 ? <div className="muted" style={{fontSize:12, padding:"8px 0"}}>No active reports.</div> : (
                   <div style={{display:"grid", gap:8}}>
                     {alerts.map(r => (
-                      <button key={r.id} type="button" onClick={() => { setAlertsOpen(false); props.onOpenCommunityReport(r); }} style={{padding:"8px 0", borderBottom:"1px solid var(--line)", background:"none", borderLeft:"none", borderRight:"none", borderTop:"none", width:"100%", textAlign:"left", cursor:"pointer"}}>
+                      <button key={r.id} type="button" onClick={() => { setAlertsOpen(false); props.onOpenCommunityReport(r); }} style={{padding:"10px 0", borderBottom:"1px solid var(--line)", background:"none", borderLeft:"none", borderRight:"none", borderTop:"none", width:"100%", textAlign:"left", cursor:"pointer"}}>
                         <div style={{fontSize:12, fontWeight:600, color:"var(--ink)"}}>{REPORT_TYPE_LABELS[r.type]}</div>
                         <div className="muted" style={{fontSize:11, marginTop:2}}>{r.locationLabel || r.area || "Metro Cebu"} · {timeAgo(r.createdAt)}</div>
                         <div style={{fontSize:12, color:"var(--muted)", marginTop:4, lineHeight:1.5}}>{r.description.length > 70 ? r.description.slice(0,70) + "…" : r.description}</div>
