@@ -136,38 +136,74 @@ export function CommunitySubmitPage(props: { user: User | null; onSignIn: () => 
               })}
             </div>
 
-            <div className="community-form-grid">
-              <label className="field-label">Area
-                <select className="select" value={area} onChange={(e)=>setArea(e.target.value)}>
-                  <option>Cebu City</option><option>Mandaue City</option><option>Mactan Island</option><option>Consolacion</option><option>Talisay</option>
-                </select>
-                <span className="field-help">Choose the city/municipality for this report.</span>
-              </label>
-              <label className="field-label">Location label <span className="field-optional">(optional)</span>
-                <input className="search-input" value={locationLabel} onChange={(e)=>setLocationLabel(e.target.value)} placeholder="e.g. Banilad flyover, near USC-TC" />
-                <span className="field-help">Landmark or street corner so others can recognize the spot.</span>
-              </label>
-              {isRouteReport && (
-                <>
-                  <label className="field-label">Related route <span className="field-optional">(optional)</span>
-                    <select className="select" value={routeId} onChange={(e)=>setRouteId(e.target.value)}>
-                      <option value="">Select route</option>
-                      {routes.map(r => <option key={r.id} value={r.id}>{r.code} - {r.name}</option>)}
-                    </select>
-                    <span className="field-help">Pick the jeepney route if this suggestion/correction is route-specific.</span>
-                  </label>
-                  <label className="field-label">Direction
-                    <select className="select" value={direction} onChange={(e)=>setDirection(e.target.value as any)}>
-                      <option value="unknown">Unknown / not sure</option><option value="outbound">Outbound</option><option value="inbound">Inbound</option>
-                    </select>
-                    <span className="field-help">Use “Unknown” if you’re not sure.</span>
-                  </label>
-                </>
-              )}
-              <label className="field-label community-field-span-2">Description <span className="field-required">*</span>
-                <textarea className="search-input" value={description} onChange={(e)=>setDescription(e.target.value)} rows={3} maxLength={280} placeholder={isRouteReport ? "What is wrong, and what should the correct route/path be?" : "What happened? Add a landmark, lane, or short detail commuters should know."} />
-                <span className="field-help">Be specific and factual. {description.trim().length}/280</span>
-              </label>
+            <div className="community-details-card">
+              <div className="community-details-head">
+                <div>
+                  <div className="field-label" style={{marginBottom:4}}>Report details</div>
+                  <div className="muted" style={{fontSize:12, lineHeight:1.6}}>Add where it happened and what commuters should know.</div>
+                </div>
+              </div>
+
+              <div className="community-form-grid">
+                <label className="field-label community-field">
+                  <span className="community-field-label-row">
+                    <span className="community-field-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.7"/></svg></span>
+                    <span>Area</span>
+                  </span>
+                  <select className="select" value={area} onChange={(e)=>setArea(e.target.value)}>
+                    <option>Cebu City</option><option>Mandaue City</option><option>Mactan Island</option><option>Consolacion</option><option>Talisay</option>
+                  </select>
+                  <span className="field-help">Choose the city/municipality for this report.</span>
+                </label>
+
+                <label className="field-label community-field">
+                  <span className="community-field-label-row">
+                    <span className="community-field-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M3 11l9-8 9 8"/><path d="M9 22V12h6v10"/></svg></span>
+                    <span>Location label <span className="field-optional">(optional)</span></span>
+                  </span>
+                  <input className="search-input" value={locationLabel} onChange={(e)=>setLocationLabel(e.target.value)} placeholder="e.g. Banilad flyover, near USC-TC" />
+                  <span className="field-help">Landmark or street corner so others can recognize the spot.</span>
+                </label>
+
+                {isRouteReport && (
+                  <>
+                    <label className="field-label community-field">
+                      <span className="community-field-label-row">
+                        <span className="community-field-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></span>
+                        <span>Related route <span className="field-optional">(optional)</span></span>
+                      </span>
+                      <select className="select" value={routeId} onChange={(e)=>setRouteId(e.target.value)}>
+                        <option value="">Select route</option>
+                        {routes.map(r => <option key={r.id} value={r.id}>{r.code} - {r.name}</option>)}
+                      </select>
+                      <span className="field-help">Pick the jeepney route if this suggestion/correction is route-specific.</span>
+                    </label>
+
+                    <label className="field-label community-field">
+                      <span className="community-field-label-row">
+                        <span className="community-field-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></svg></span>
+                        <span>Direction</span>
+                      </span>
+                      <select className="select" value={direction} onChange={(e)=>setDirection(e.target.value as any)}>
+                        <option value="unknown">Unknown / not sure</option><option value="outbound">Outbound</option><option value="inbound">Inbound</option>
+                      </select>
+                      <span className="field-help">Use "Unknown" if you're not sure.</span>
+                    </label>
+                  </>
+                )}
+
+                <label className="field-label community-field community-field-span-2">
+                  <span className="community-field-label-row">
+                    <span className="community-field-icon" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+                    <span>Description <span className="field-required">*</span></span>
+                  </span>
+                  <textarea className="search-input community-textarea" value={description} onChange={(e)=>setDescription(e.target.value)} rows={4} maxLength={280} placeholder={isRouteReport ? "What is wrong, and what should the correct route/path be?" : "What happened? Add a landmark, lane, or short detail commuters should know."} />
+                  <div className="community-desc-footer">
+                    <span className="field-help" style={{marginTop:0}}>Be specific and factual.</span>
+                    <span className={"community-char-count" + (description.trim().length > 240 ? " near" : "")}>{description.trim().length}/280</span>
+                  </div>
+                </label>
+              </div>
             </div>
 
             <div className="community-map-tools" aria-label="Map drawing controls">
