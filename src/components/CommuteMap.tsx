@@ -34,6 +34,7 @@ type Props = {
   pins?: Pin[];
   extraLine?: LatLng[];
   extraLineColor?: string;
+  extraLineDashed?: boolean;
   fitKey?: string | number;
   fitMode?: "auto" | "fitKeyOnly";
   originLabel?: string;
@@ -190,17 +191,22 @@ export function CommuteMap(props: Props) {
     const map = mapRef.current;
     if (!map) return;
     const coords = (props.extraLine ?? []).map((p) => [p.lng, p.lat]);
+    const dashed = props.extraLineDashed !== false && props.extraLineColor === "#2563eb" ? true : !!props.extraLineDashed;
     const ensure = () => {
       if (!map.getSource("extra-line")) {
         map.addSource("extra-line", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: [] } } });
-        map.addLayer({ id: "extra-line", type: "line", source: "extra-line", paint: { "line-color": props.extraLineColor || "#c2410c", "line-width": 4, "line-opacity": 0.8, "line-dasharray": [2, 1.5] } });
+        map.addLayer({ id: "extra-line", type: "line", source: "extra-line", paint: { "line-color": props.extraLineColor || "#c2410c", "line-width": 5, "line-opacity": 0.85 } });
       }
       const src = map.getSource("extra-line") as mapboxgl.GeoJSONSource | undefined;
       if (src) src.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } });
-      try { map.setPaintProperty("extra-line", "line-color", props.extraLineColor || "#c2410c"); } catch {}
+      try {
+        map.setPaintProperty("extra-line", "line-color", props.extraLineColor || "#c2410c");
+        map.setPaintProperty("extra-line", "line-width", dashed ? 4 : 5);
+        map.setPaintProperty("extra-line", "line-dasharray" as any, dashed ? [2, 1.5] : undefined as any);
+      } catch {}
     };
     if (map.isStyleLoaded()) ensure(); else map.once("load", ensure);
-  }, [props.extraLine, props.extraLineColor]);
+  }, [props.extraLine, props.extraLineColor, props.extraLineDashed]);
 
   // extra report/context pins
   useEffect(() => {
