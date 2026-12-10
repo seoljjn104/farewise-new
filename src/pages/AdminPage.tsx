@@ -327,11 +327,7 @@ export function AdminPage(props: { authUserId: string | null }) {
                   <button type="button" className="ghost-btn" onClick={()=>setFitKey(k=>k+1)} disabled={pts.length===0}>Fit</button>
                 </div>
               </div>
-              <div className="route-map-toolbar route-map-toolbar-secondary" aria-label="Route status">
-                <div className="muted" style={{fontSize:12}}>
-                  {pts.length} pts{selectedPointIndex!==null ? ` ? selected #${selectedPointIndex+1}` : ""} ? right-click map to undo ? Ctrl+Z / Ctrl+Y
-                </div>
-              </div>
+
               <CommuteMap
                 origin={pts[0] ? { label: `${editing.code||"Route"} ${dir} start`, lat: pts[0].lat, lng: pts[0].lng } : null}
                 dest={pts.length>1 ? { label: `${editing.code||"Route"} ${dir} end`, lat: pts[pts.length-1].lat, lng: pts[pts.length-1].lng } : null}
