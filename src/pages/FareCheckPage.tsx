@@ -552,21 +552,6 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
         </div>
 
         <div className="workspace-map">
-          {selectedRoute && hasBothRoutePaths && (
-            <div className="map-route-dir-bar" role="group" aria-label="Route direction">
-              <span className="map-route-dir-label">Direction</span>
-              <div className="route-dir-toggle">
-                <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "outbound" ? " active" : "")} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "outbound"}>
-                  <span className="route-dir-dot outbound" aria-hidden="true" />
-                  Outbound
-                </button>
-                <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "inbound" ? " active" : "")} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "inbound"}>
-                  <span className="route-dir-dot inbound" aria-hidden="true" />
-                  Inbound
-                </button>
-              </div>
-            </div>
-          )}
           <ErrorBoundary fallback={<div className="map-panel" style={{ minHeight: "380px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)" }}>Map temporarily unavailable.</div>}>
             <CommuteMap
               origin={origin} dest={dest} routeLine={routeLine} activePick={activePick}
@@ -585,6 +570,18 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
                 ...routeEndpointPins,
                 ...routeAlerts.filter(r=>Number.isFinite(r.lat)&&Number.isFinite(r.lng)).slice(0,8).map(r=>({lat:r.lat,lng:r.lng,color:r.type==="flood"?"#1d4ed8":r.type==="congestion"?"#b45309":"#7c3aed",label:"!",title:REPORT_TYPE_LABELS[r.type]})),
               ]}
+              bottomControls={selectedRoute && hasBothRoutePaths ? (
+                <div className="map-dir-controls" role="group" aria-label="Route direction">
+                  <button type="button" className={"map-ctrl map-dir-btn" + (routePathDir === "outbound" ? " active" : "")} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "outbound"}>
+                    <span className="route-dir-dot outbound" aria-hidden="true" />
+                    <span className="map-ctrl-label">Outbound</span>
+                  </button>
+                  <button type="button" className={"map-ctrl map-dir-btn" + (routePathDir === "inbound" ? " active" : "")} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "inbound"}>
+                    <span className="route-dir-dot inbound" aria-hidden="true" />
+                    <span className="map-ctrl-label">Inbound</span>
+                  </button>
+                </div>
+              ) : null}
             />
           </ErrorBoundary>
         </div>

@@ -47,6 +47,7 @@ type Props = {
   clearLabel?: string;
   mapAriaLabel?: string;
   topRightContent?: React.ReactNode;
+  bottomControls?: React.ReactNode;
   editPoints?: LatLng[];
   selectedPointIndex?: number | null;
   onSelectPoint?: (index: number) => void;
@@ -347,6 +348,7 @@ export function CommuteMap(props: Props) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
             <span className="map-ctrl-label">{props.clearLabel ? "Clear" : "Clear"}</span>
           </button>
+          {props.bottomControls}
         </div>
       </div>
     </div>

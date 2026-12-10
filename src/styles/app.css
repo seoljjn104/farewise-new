@@ -3461,3 +3461,6 @@ textarea.search-input { min-height: 96px; resize: vertical; line-height: 1.6; }
 .community-hero-pill strong { color: var(--ink); font-size:12px; }
 .community-hero-actions { padding-top: 6px; flex-shrink:0; }
 @media (max-width: 800px) { .community-page-hero { flex-direction:column; align-items:flex-start; } .community-hero-actions { padding-top:0; width:100%; } .community-hero-actions .primary-btn { width:100%; } }
+.map-dir-controls { display:flex; flex-direction:column; gap:6px; margin-top:4px; padding-top:6px; border-top:1px solid rgba(26,35,33,0.1); }
+.map-dir-btn.active { border-color:#8eb8b3; background: var(--teal-light); color: var(--teal-dark); }
+[data-theme="dark"] .map-dir-btn.active { background:#16302d; border-color:#35615d; color:#9fdad3; }
