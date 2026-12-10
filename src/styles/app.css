@@ -3237,3 +3237,52 @@ button.auth-backdrop {
 [data-theme="dark"] .community-report-icon.congestion { background:#2a1f14; color:#f2c18f; border-color:#5a4022; }
 [data-theme="dark"] .community-report-icon.route_suggestion, [data-theme="dark"] .community-report-icon.route_correction { background:#231d35; color:#cdb7ff; border-color:#44356a; }
 [data-theme="dark"] .community-empty { background:#162120; border-color:#35514e; color:#9bb5b1; }
+
+/* Community submit UX */
+.community-submit-steps { display:flex; gap:8px; flex-wrap:wrap; margin-bottom: 4px; }
+.community-step { display:inline-flex; align-items:center; gap:8px; padding:7px 10px; border-radius:999px; border:1px solid var(--line); background: var(--surface); color: var(--muted); font-size:12px; font-weight:600; }
+.community-step-num { width:18px; height:18px; border-radius:999px; display:grid; place-items:center; background: var(--bg-elevated); color: var(--muted); font-size:11px; font-weight:700; }
+.community-step.done { color:#0f5f5a; border-color:#cfe3e1; background:#f3faf9; }
+.community-step.done .community-step-num { background:#dff0ed; color:#0f5f5a; }
+
+.community-type-grid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap:10px; }
+.community-type-card { appearance:none; border:1px solid var(--line); background: var(--surface); border-radius:14px; padding:12px; display:flex; gap:10px; align-items:flex-start; text-align:left; cursor:pointer; transition: border-color 140ms ease, background 140ms ease, transform 100ms ease, box-shadow 140ms ease; color:inherit; font:inherit; min-width:0; }
+.community-type-card:hover { border-color:#9fc3be; background:#fbfefd; }
+.community-type-card:active { transform: scale(0.995); }
+.community-type-card.active { border-color:#8eb8b3; background:#f3faf9; box-shadow: inset 0 0 0 1px #cfe3e1; }
+.community-type-card-text { min-width:0; display:flex; flex-direction:column; gap:3px; }
+.community-type-card strong { font-size:13px; color:var(--ink); line-height:1.3; }
+.community-type-card small { font-size:12px; color:var(--muted); line-height:1.45; }
+
+.field-optional { color: var(--muted); font-weight:500; font-size: 11px; margin-left: 4px; text-transform:none; letter-spacing:0; }
+.field-required { color: #b45309; margin-left: 2px; }
+.field-help { display:block; margin-top:6px; font-size:11px; color:var(--muted); line-height:1.4; }
+
+.community-inline-btn { padding: 8px 12px; min-height: 36px; font-size: 12px; white-space: nowrap; }
+.community-submit-box { border:1px solid var(--line); border-radius:16px; padding:14px; background: linear-gradient(180deg,#fcfefd 0%, #f7fbfa 100%); display:flex; justify-content:space-between; gap:14px; align-items:flex-end; flex-wrap:wrap; }
+.community-submit-copy { min-width: 220px; flex: 1 1 260px; }
+.community-submit-title { font-size:14px; font-weight:700; color:var(--ink); margin-bottom:4px; }
+.community-submit-row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:flex-end; }
+.community-submit-row .primary-btn[disabled] { opacity:.6; cursor:not-allowed; }
+
+@media (max-width: 700px) {
+  .community-type-grid { grid-template-columns: 1fr; }
+  .community-submit-box { flex-direction: column; align-items: stretch; }
+  .community-submit-row { justify-content: stretch; }
+  .community-submit-row .ghost-btn, .community-submit-row .primary-btn { flex: 1; }
+  .community-inline-btn { width: 100%; }
+  .community-map-tools-head { flex-direction: column; align-items: stretch; }
+}
+
+[data-theme="dark"] .community-step { background:#182524; border-color:#2a3f3d; color:#9bb5b1; }
+[data-theme="dark"] .community-step-num { background:#1d2c2a; color:#9bb5b1; }
+[data-theme="dark"] .community-step.done { background:#162726; border-color:#2e5552; color:#a9ddd8; }
+[data-theme="dark"] .community-step.done .community-step-num { background:#1c3a38; color:#a9ddd8; }
+[data-theme="dark"] .community-type-card { background:#182524; border-color:#2a3f3d; }
+[data-theme="dark"] .community-type-card:hover { background:#1a2a28; border-color:#3a5a57; }
+[data-theme="dark"] .community-type-card.active { background:#162726; border-color:#2e5552; box-shadow: inset 0 0 0 1px #2e5552; }
+[data-theme="dark"] .community-type-card strong { color:#e8f0ee; }
+[data-theme="dark"] .community-type-card small, [data-theme="dark"] .field-help { color:#9bb5b1; }
+[data-theme="dark"] .community-submit-box { background: linear-gradient(180deg,#162221 0%, #13201f 100%); border-color:#2a3f3d; }
+[data-theme="dark"] .community-submit-title { color:#e8f0ee; }
+[data-theme="dark"] .field-required { color:#f2c18f; }
