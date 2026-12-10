@@ -51,7 +51,6 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
   const [originSug, setOriginSug] = useState<Place[]>([]);
   const [destSug, setDestSug] = useState<Place[]>([]);
   const [activePick, setActivePick] = useState<"origin" | "dest">("origin");
-  const [pendingPoint, setPendingPoint] = useState<{ lat: number; lng: number; label?: string } | null>(null);
   const [savedPlaces, setSavedPlaces] = useState<SavedPlace[]>(() => loadSavedPlaces(authUserId));
   const [routeLine, setRouteLine] = useState<LatLng[]>([]);
   const [routeDistanceKm, setRouteDistanceKm] = useState<number | null>(null);
@@ -146,22 +145,7 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
     routeTimer.current = window.setTimeout(() => { void computeRoute(a, b); }, delay);
   }
 
-  async function choosePoint(point: LatLng) {
-    setPendingPoint({ lat: point.lat, lng: point.lng, label: "Looking up place..." });
-    try {
-      const label = await reverseGeocode(point);
-      setPendingPoint((p) => (p && p.lat === point.lat && p.lng === point.lng ? { ...p, label } : p));
-    } catch {
-      setPendingPoint((p) => (p && p.lat === point.lat && p.lng === point.lng ? { ...p, label: `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}` } : p));
-    }
-  }
 
-  async function applyPending(which: "origin" | "dest") {
-    if (!pendingPoint) return;
-    const point = { lat: pendingPoint.lat, lng: pendingPoint.lng };
-    setPendingPoint(null);
-    await applyPoint(which, point);
-  }
 
   async function applyPoint(which: "origin" | "dest", point: LatLng, opts?: { debounce?: boolean }) {
     setError("");
@@ -499,9 +483,9 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
           <ErrorBoundary fallback={<div className="map-panel" style={{ minHeight: "380px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)" }}>Map temporarily unavailable.</div>}>
             <CommuteMap
               origin={origin} dest={dest} routeLine={routeLine} activePick={activePick}
-              onPick={(p) => void choosePoint(p)}
-              onDragOrigin={(p) => { setPendingPoint(null); void applyPoint("origin", p, { debounce: true }); }}
-              onDragDest={(p) => { setPendingPoint(null); void applyPoint("dest", p, { debounce: true }); }}
+              onPick={(p) => void applyPoint(activePick, p)}
+              onDragOrigin={(p) => void applyPoint("origin", p, { debounce: true })}
+              onDragDest={(p) => void applyPoint("dest", p, { debounce: true })}
               onUseMyLocation={useMyLocation}
               onSwap={swapPoints}
               onClear={clearAll}
@@ -526,17 +510,6 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
                 <span className="route-dir-dot inbound" aria-hidden="true" />
                 Inbound
               </button>
-            </div>
-          )}
-          {pendingPoint && (
-            <div className="map-pick-chooser" role="dialog" aria-label="Choose map point action">
-              <div className="map-pick-chooser-title">Use this location as</div>
-              <div className="map-pick-chooser-place">{pendingPoint.label || "Selected point"}</div>
-              <div className="map-pick-chooser-actions">
-                <button type="button" className="primary-btn" onClick={() => void applyPending("origin")}>Ride on (Origin)</button>
-                <button type="button" className="ghost-btn" onClick={() => void applyPending("dest")}>Drop off (Destination)</button>
-                <button type="button" className="ghost-btn" onClick={() => setPendingPoint(null)}>Cancel</button>
-              </div>
             </div>
           )}
         </div>
