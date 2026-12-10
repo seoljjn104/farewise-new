@@ -531,9 +531,15 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
                 </div>
               </div>
               {hasBothRoutePaths ? (
-                <div className="map-pick-chooser-actions">
-                  <button type="button" className={routePathDir === "outbound" ? "primary-btn" : "ghost-btn"} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }}>Outbound (A→B)</button>
-                  <button type="button" className={routePathDir === "inbound" ? "primary-btn" : "ghost-btn"} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }}>Inbound (A→B)</button>
+                <div className="route-dir-toggle" role="group" aria-label="Route direction">
+                  <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "outbound" ? " active" : "")} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "outbound"}>
+                    <span className="route-dir-dot outbound" aria-hidden="true" />
+                    Outbound <span className="route-dir-ab">A→B</span>
+                  </button>
+                  <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "inbound" ? " active" : "")} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "inbound"}>
+                    <span className="route-dir-dot inbound" aria-hidden="true" />
+                    Inbound <span className="route-dir-ab">A→B</span>
+                  </button>
                 </div>
               ) : hasRoutePath ? (
                 <div className="muted" style={{ fontSize: 12 }}>{routePathOutbound.length >= 2 ? "Outbound path shown." : "Inbound path shown."}{selectedRoute.oneWay ? " (One-way route)" : ""}</div>
