@@ -59,6 +59,26 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
   const [routeAlerts, setRouteAlerts] = useState<CommunityReport[]>([]);
   useEffect(() => { void loadRoutes().then(setRoutes); }, []);
   const suggestions = useMemo(() => (origin && dest ? suggestRoutes(routes, origin.label, dest.label, 3) : []), [origin, dest, routes]);
+  const [distanceKm, setDistanceKm] = useState(0);
+  const [vehicleType, setVehicleType] = useState<VehicleType>("traditional_jeepney");
+  const [rideOnStop, setRideOnStop] = useState("");
+  const [dropOffStop, setDropOffStop] = useState("");
+  const [passengerType, setPassengerType] = useState<PassengerType>("regular");
+  const [breakdown, setBreakdown] = useState<FareBreakdown | null>(null);
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [loadingRoute, setLoadingRoute] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [amountPaid, setAmountPaid] = useState("");
+  const [distanceMode, setDistanceMode] = useState<"route" | "road" | "manual">("road");
+
+  const [selectedRoute, setSelectedRoute] = useState<TransitRoute | null>(null);
+  const [routePathDir, setRoutePathDir] = useState<"outbound" | "inbound">("outbound");
+  const [routePathOutbound, setRoutePathOutbound] = useState<LatLng[]>([]);
+  const [routePathInbound, setRoutePathInbound] = useState<LatLng[]>([]);
+  const [routePathFitKey, setRoutePathFitKey] = useState(0);
+  const [desktopPanelOpen, setDesktopPanelOpen] = useState(false);
+  const [sheetSnap, setSheetSnap] = useState<"collapsed" | "half" | "expanded" | "free">("collapsed");
 
   useEffect(() => {
     if (!selectedRoute) { setRoutePathOutbound([]); setRoutePathInbound([]); setRoutePathDir("outbound"); return; }
@@ -80,26 +100,6 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
     })();
     return () => { cancelled = true; };
   }, [selectedRoute?.id]);
-  const [distanceKm, setDistanceKm] = useState(0);
-  const [vehicleType, setVehicleType] = useState<VehicleType>("traditional_jeepney");
-  const [rideOnStop, setRideOnStop] = useState("");
-  const [dropOffStop, setDropOffStop] = useState("");
-  const [passengerType, setPassengerType] = useState<PassengerType>("regular");
-  const [breakdown, setBreakdown] = useState<FareBreakdown | null>(null);
-  const [status, setStatus] = useState("");
-  const [error, setError] = useState("");
-  const [loadingRoute, setLoadingRoute] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const [amountPaid, setAmountPaid] = useState("");
-  const [distanceMode, setDistanceMode] = useState<"route" | "road" | "manual">("road");
-
-  const [selectedRoute, setSelectedRoute] = useState<TransitRoute | null>(null);
-  const [routePathDir, setRoutePathDir] = useState<"outbound" | "inbound">("outbound");
-  const [routePathOutbound, setRoutePathOutbound] = useState<LatLng[]>([]);
-  const [routePathInbound, setRoutePathInbound] = useState<LatLng[]>([]);
-  const [routePathFitKey, setRoutePathFitKey] = useState(0);
-  const [desktopPanelOpen, setDesktopPanelOpen] = useState(false);
-  const [sheetSnap, setSheetSnap] = useState<"collapsed" | "half" | "expanded" | "free">("collapsed");
 
   // --- Search suggestions ---
   useEffect(() => {
