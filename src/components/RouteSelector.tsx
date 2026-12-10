@@ -133,19 +133,6 @@ export function RouteSelector({ routes, selected, onSelect }: Props) {
       </div>
       <div className="route-page-info" aria-live="polite">{filtered.length} route{filtered.length === 1 ? "" : "s"}</div>
 
-      {selected && (
-        <div className="selected-route">
-          <div className="selected-route-head">
-            <div>
-              <div className="selected-route-label">Selected route</div>
-              <div className="selected-route-name">{selected.code} <span className="muted">? {selected.area}</span></div>
-            </div>
-          </div>
-          {selected.keyStops.length > 0 && <div className="selected-route-stops"><strong>Stops:</strong> {selected.keyStops.join(" ? ")}</div>}
-          {selected.notes && <div className="selected-route-note">{selected.notes}</div>}
-          {selected.sourceUrl && <a className="selected-route-source" href={selected.sourceUrl} target="_blank" rel="noreferrer">Source: Cebu Bus Spotters route guide</a>}
-        </div>
-      )}
     </div>
   );
 }
