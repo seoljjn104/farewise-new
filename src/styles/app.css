@@ -3492,3 +3492,9 @@ img, svg { max-width: 100%; }
   .route-path-card-head { flex-direction: column; }
   .community-report-top { flex-direction: column; align-items: flex-start; }
 }
+@media (max-width: 768px) {
+  .map-float-controls { top: 12px; right: auto; left: 12px; gap: 6px; }
+  .map-ctrl { padding: 8px 10px; font-size: 12px; gap: 6px; min-height: 36px; box-shadow: var(--shadow-sm); }
+  .map-ctrl-label { display: none; }
+  .map-dir-controls { gap: 6px; margin-top: 2px; padding-top: 6px; }
+}
