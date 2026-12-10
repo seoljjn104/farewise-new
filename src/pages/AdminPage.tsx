@@ -349,9 +349,9 @@ export function AdminPage(props: { authUserId: string | null }) {
                 clearLabel="Clear direction points"
                 leftControls={(
                   <div className="map-left-action-stack">
-                    <button type="button" className="map-ctrl" onClick={copyOutboundToInboundReverse} disabled={outbound.length<2 || !!editing.oneWay} title="Copy outbound to inbound (reverse)"><span className="map-ctrl-label">Copy out?in</span></button>
-                    <button type="button" className="map-ctrl" onClick={()=>void previewSnap()} disabled={pts.length<2 || savingId==="preview"}><span className="map-ctrl-label">{savingId==="preview"?"Snapping...":"Preview snap"}</span></button>
-                    <button type="button" className="map-ctrl" onClick={()=>{ setShowSnapPreview(v=>!v); if(!snapPreviewLine.length) void previewSnap(); }} disabled={pts.length<2}><span className="map-ctrl-label">{showSnapPreview?"Hide snap preview":"Show snap preview"}</span></button>
+                    <button type="button" className="map-ctrl" onClick={copyOutboundToInboundReverse} disabled={outbound.length<2 || !!editing.oneWay} title="Copy outbound path to inbound (reversed)"><span className="map-ctrl-label">Copy to inbound</span></button>
+                    <button type="button" className="map-ctrl" onClick={()=>void previewSnap()} disabled={pts.length<2 || savingId==="preview"}><span className="map-ctrl-label">{savingId==="preview"?"Snapping...":"Preview road snap"}</span></button>
+                    <button type="button" className="map-ctrl" onClick={()=>{ setShowSnapPreview(v=>!v); if(!snapPreviewLine.length) void previewSnap(); }} disabled={pts.length<2}><span className="map-ctrl-label">{showSnapPreview?"Hide road snap":"Show road snap"}</span></button>
                   </div>
                 )}
                 onMapClick={(p)=>{ setActivePoints([...pts,p]); setSelectedPointIndex(pts.length); }}
