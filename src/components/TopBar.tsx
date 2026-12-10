@@ -1,6 +1,8 @@
 ﻿import { useEffect, useRef, useState } from "react";
 import type { User } from "../lib/types";
 import { formatPeso } from "../lib/fare";
+import { loadPublicReports } from "../lib/communityRepo";
+import { REPORT_TYPE_LABELS, timeAgo, type CommunityReport } from "../lib/community";
 
 export function TopBar(props: {
   user: User | null;
@@ -10,6 +12,7 @@ export function TopBar(props: {
   onMenu: () => void;
   onToggleTheme: () => void;
   onOpenBudget: () => void;
+  onOpenCommunity: () => void;
   onLogin: () => void;
   onLogout: () => void;
   isSignedIn: boolean;
@@ -17,6 +20,9 @@ export function TopBar(props: {
   const [profileOpen, setProfileOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const [alerts, setAlerts] = useState<CommunityReport[]>([]);
+  const alertsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!profileOpen) return;
@@ -33,6 +39,16 @@ export function TopBar(props: {
       window.removeEventListener("mousedown", onDown);
     };
   }, [profileOpen]);
+
+  useEffect(() => { if (alertsOpen) void loadPublicReports().then(r => setAlerts(r.slice(0,3))); }, [alertsOpen]);
+  useEffect(() => {
+    if (!alertsOpen) return;
+    const onDown = (e: MouseEvent) => { if (!alertsRef.current?.contains(e.target as Node)) setAlertsOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setAlertsOpen(false); };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("mousedown", onDown); window.removeEventListener("keydown", onKey); };
+  }, [alertsOpen]);
 
   const displayName = props.user?.name || props.user?.email?.split("@")[0] || "Commuter";
   const email = props.user?.email || "";
@@ -115,6 +131,28 @@ export function TopBar(props: {
 
       <div className="navbar-right">
         <div className="navbar-utilities">
+          <div ref={alertsRef} style={{ position: "relative" }}>
+            <button className="nav-icon-btn" aria-label="Open community alerts" title="Community alerts" aria-haspopup="menu" aria-expanded={alertsOpen} onClick={() => { setProfileOpen(false); setAlertsOpen(v => !v); }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 4.5l-7.4 12.8A2 2 0 0 0 4.6 20h14.8a2 2 0 0 0 1.7-2.7l-7.4-12.8a2 2 0 0 0-3.4 0Z"/></svg>
+            </button>
+            {alertsOpen && (
+              <div role="menu" aria-label="Community alerts" style={{ ...panelStyle, width: 320, right: 0 }}>
+                <p style={headingStyle}>Community alerts</p>
+                {alerts.length === 0 ? <div className="muted" style={{fontSize:12, padding:"8px 0"}}>No active reports.</div> : (
+                  <div style={{display:"grid", gap:8}}>
+                    {alerts.map(r => (
+                      <div key={r.id} style={{padding:"8px 0", borderBottom:"1px solid var(--line)"}}>
+                        <div style={{fontSize:12, fontWeight:600, color:"var(--ink)"}}>{REPORT_TYPE_LABELS[r.type]}</div>
+                        <div className="muted" style={{fontSize:11, marginTop:2}}>{r.locationLabel || r.area || "Metro Cebu"} · {timeAgo(r.createdAt)}</div>
+                        <div style={{fontSize:12, color:"var(--muted)", marginTop:4, lineHeight:1.5}}>{r.description.length > 70 ? r.description.slice(0,70) + "…" : r.description}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <button type="button" className="ghost-btn" style={{width:"100%", marginTop:10, justifyContent:"center"}} onClick={() => { setAlertsOpen(false); props.onOpenCommunity(); }}>Show more</button>
+              </div>
+            )}
+          </div>
           <button className="nav-icon-btn" aria-label={props.theme === "dark" ? "Switch to light mode" : "Switch to dark mode"} title={props.theme === "dark" ? "Light mode" : "Dark mode"} onClick={props.onToggleTheme}>
             {props.theme === "dark" ? (
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12H5M19 12h2.5M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>

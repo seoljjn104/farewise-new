@@ -492,6 +492,7 @@ export default function App() {
             onMenu={() => setSidebarOpen((v) => !v)}
             onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
             onOpenBudget={() => navigateTo("budget-planner")}
+            onOpenCommunity={() => navigateTo("community")}
             onLogin={() => { resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
             onLogout={async () => {
               if (isSupabaseConfigured) await supabase.auth.signOut();
