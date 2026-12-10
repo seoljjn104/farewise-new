@@ -3512,3 +3512,8 @@ img, svg { max-width: 100%; }
   .workspace-map .map-float-controls { top: 12px; right: auto; left: 12px; }
   .route-layout .map-float-controls { top: 12px; right: 12px; left: auto; }
 }
+.community-selected-preview { display:grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap:16px; align-items:start; padding:16px; border:1px solid var(--line); border-radius:16px; background: var(--surface); margin: 4px 0 16px; box-shadow: var(--shadow-sm); }
+.community-report-card { cursor: pointer; transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease), transform 150ms var(--ease); }
+.community-report-card:hover { border-color: #9fcac5; box-shadow: var(--shadow); }
+.community-report-card.active { border-color: #8eb8b3; box-shadow: 0 0 0 2px rgba(15,118,110,0.08), var(--shadow); }
+@media (max-width: 900px) { .community-selected-preview { grid-template-columns: 1fr; } }

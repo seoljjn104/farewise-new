@@ -72,6 +72,8 @@ type Props = {
   budget?: { period: "daily" | "weekly" | "monthly"; amount: number };
   spent?: number;
   budgetThreshold?: number;
+  focusedReport?: CommunityReport | null;
+  onClearFocusedReport?: () => void;
 };
 
 const SAVED_PLACES_KEY = "farewise-saved-places";
@@ -88,7 +90,7 @@ function loadSavedPlaces(authUserId: string | null): SavedPlace[] {
   }
 }
 
-export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, onOpenCommunity, budget, spent = 0, budgetThreshold = 80 }: Props) {
+export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, onOpenCommunity, budget, spent = 0, budgetThreshold = 80, focusedReport, onClearFocusedReport }: Props) {
   const [originQuery, setOriginQuery] = useState("");
   const [destQuery, setDestQuery] = useState("");
   const [origin, setOrigin] = useState<Place | null>(null);
@@ -355,9 +357,12 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
   const hasBothRoutePaths = routePathOutbound.length >= 2 && routePathInbound.length >= 2;
   const routeEndpointPins = (hasRoutePath && activeRoutePath.length >= 2 && !origin && !dest)
     ? [
-        { lat: activeRoutePath[0].lat, lng: activeRoutePath[0].lng, color: routePathDir === "inbound" ? "#2563eb" : "#0f766e", label: "A", title: `Route start (${routePathDir})` },
-        { lat: activeRoutePath[activeRoutePath.length - 1].lat, lng: activeRoutePath[activeRoutePath.length - 1].lng, color: "#b45309", label: "B", title: `Route end (${routePathDir})` },
+        { lat: activeRoutePath[0].lat, lng: activeRoutePath[0].lng, color: routePathDir === "inbound" ? "#2563eb" : "#0f766e", label: "S", title: `Route start (${routePathDir})` },
+        { lat: activeRoutePath[activeRoutePath.length - 1].lat, lng: activeRoutePath[activeRoutePath.length - 1].lng, color: "#b45309", label: "E", title: `Route end (${routePathDir})` },
       ]
+    : [];
+  const focusedReportPin = (focusedReport && Number.isFinite(focusedReport.lat) && Number.isFinite(focusedReport.lng))
+    ? [{ lat: focusedReport.lat, lng: focusedReport.lng, color: focusedReport.type === "flood" ? "#1d4ed8" : focusedReport.type === "congestion" ? "#b45309" : "#7c3aed", label: "!", title: `${REPORT_TYPE_LABELS[focusedReport.type]}: ${focusedReport.locationLabel || focusedReport.area || "Reported location"}` }]
     : [];
 
   return (
@@ -565,8 +570,9 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
               loadingRoute={loadingRoute}
               extraLine={hasRoutePath ? activeRoutePath : []}
               extraLineColor={routePathDir === "inbound" ? "#2563eb" : "#0f766e"}
-              fitKey={routePathFitKey}
+              fitKey={focusedReport ? `report-${focusedReport.id}-${routePathFitKey}` : routePathFitKey}
               pins={[
+                ...focusedReportPin,
                 ...routeEndpointPins,
                 ...routeAlerts.filter(r=>Number.isFinite(r.lat)&&Number.isFinite(r.lng)).slice(0,8).map(r=>({lat:r.lat,lng:r.lng,color:r.type==="flood"?"#1d4ed8":r.type==="congestion"?"#b45309":"#7c3aed",label:"!",title:REPORT_TYPE_LABELS[r.type]})),
               ]}
@@ -584,6 +590,18 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
               ) : null}
             />
           </ErrorBoundary>
+          {focusedReport && (
+            <div className="map-pick-chooser" role="status" aria-label="Focused community report">
+              <div className="map-pick-chooser-title">Community alert</div>
+              <div className="map-pick-chooser-place"><strong>{REPORT_TYPE_LABELS[focusedReport.type]}</strong> · {focusedReport.locationLabel || focusedReport.area || "Metro Cebu"}</div>
+              <div className="muted" style={{fontSize:12, lineHeight:1.6}}>{focusedReport.description}</div>
+              <div className="muted" style={{fontSize:12}}>{timeAgo(focusedReport.createdAt)} · {focusedReport.status}</div>
+              <div className="map-pick-chooser-actions">
+                <button type="button" className="ghost-btn" onClick={onClearFocusedReport}>Dismiss</button>
+                <button type="button" className="ghost-btn" onClick={() => onOpenCommunity?.()}>Open Community</button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

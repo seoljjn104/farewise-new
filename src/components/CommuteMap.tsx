@@ -10,9 +10,17 @@ function makeMarkerEl(color: string, label: string, ariaLabel?: string, text?: s
   const wrap = document.createElement("div");
   wrap.style.display = "flex";
   wrap.style.alignItems = "center";
-  wrap.style.transform = "translate(-14px,-14px)";
-  wrap.innerHTML = `<div style="width:28px;height:28px;border-radius:999px;background:${color};border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.28);display:grid;place-items:center;color:white;font:700 11px/1 Outfit,sans-serif">${text ?? label}</div>`;
-  wrap.setAttribute("aria-label", ariaLabel || (label === "A" ? "Origin marker" : label === "B" ? "Destination marker" : `${label} marker`));
+  const isAlert = label === "!";
+  const isRouteEnd = label === "A" || label === "B";
+  if (isAlert) {
+    wrap.style.transform = "translate(-14px,-28px)";
+    wrap.innerHTML = `<div style="position:relative;width:28px;height:28px;border-radius:14px 14px 14px 4px;transform:rotate(-45deg);background:${color};border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.28);display:grid;place-items:center;"><span style="transform:rotate(45deg);color:white;font:800 12px/1 Outfit,sans-serif">!</span></div>`;
+  } else {
+    wrap.style.transform = "translate(-14px,-14px)";
+    const shape = isRouteEnd ? "border-radius:999px;" : "border-radius:8px;";
+    wrap.innerHTML = `<div style="width:28px;height:28px;${shape}background:${color};border:3px solid white;box-shadow:0 4px 10px rgba(0,0,0,.28);display:grid;place-items:center;color:white;font:700 11px/1 Outfit,sans-serif">${text ?? label}</div>`;
+  }
+  wrap.setAttribute("aria-label", ariaLabel || (label === "A" ? "Origin marker" : label === "B" ? "Destination marker" : "Alert marker"));
   return wrap;
 }
 

@@ -1,6 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { loadPublicReports } from "../lib/communityRepo";
 import { REPORT_TYPE_LABELS, timeAgo, anonymousLabel, type CommunityReport, type ReportType } from "../lib/community";
+import { CommuteMap } from "../components/CommuteMap";
 
 const REPORT_ICONS: Record<ReportType, string> = {
   flood: "F",
@@ -9,10 +10,11 @@ const REPORT_ICONS: Record<ReportType, string> = {
   route_correction: "R",
 };
 
-export function CommunityPage(props: { isSignedIn: boolean; onSubmitReport: () => void; onSignIn: () => void }) {
+export function CommunityPage(props: { isSignedIn: boolean; onSubmitReport: () => void; onSignIn: () => void; onViewOnMap?: (r: CommunityReport) => void }) {
   const [reports, setReports] = useState<CommunityReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | ReportType>("all");
+  const [selected, setSelected] = useState<CommunityReport | null>(null);
 
   async function refresh() {
     setLoading(true);
@@ -82,7 +84,7 @@ export function CommunityPage(props: { isSignedIn: boolean; onSubmitReport: () =
             {visibleReports.map((r) => {
               const icon = REPORT_ICONS[r.type];
               return (
-                <article key={r.id} className="community-report-card">
+                <article key={r.id} className={"community-report-card" + (selected?.id===r.id ? " active" : "")} onClick={() => setSelected(r)} role="button" tabIndex={0} onKeyDown={(e)=>{ if(e.key==="Enter"||e.key===" ") { e.preventDefault(); setSelected(r); } }}>
                   <div className="community-report-top">
                     <div className="community-report-type">
                       <span className={"community-report-icon " + r.type} aria-hidden="true">{icon}</span>

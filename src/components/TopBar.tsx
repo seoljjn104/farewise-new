@@ -13,6 +13,7 @@ export function TopBar(props: {
   onToggleTheme: () => void;
   onOpenBudget: () => void;
   onOpenCommunity: () => void;
+  onOpenCommunityReport: (r: CommunityReport) => void;
   onLogin: () => void;
   onLogout: () => void;
   isSignedIn: boolean;
@@ -141,11 +142,11 @@ export function TopBar(props: {
                 {alerts.length === 0 ? <div className="muted" style={{fontSize:12, padding:"8px 0"}}>No active reports.</div> : (
                   <div style={{display:"grid", gap:8}}>
                     {alerts.map(r => (
-                      <div key={r.id} style={{padding:"8px 0", borderBottom:"1px solid var(--line)"}}>
+                      <button key={r.id} type="button" onClick={() => { setAlertsOpen(false); props.onOpenCommunityReport(r); }} style={{padding:"8px 0", borderBottom:"1px solid var(--line)", background:"none", borderLeft:"none", borderRight:"none", borderTop:"none", width:"100%", textAlign:"left", cursor:"pointer"}}>
                         <div style={{fontSize:12, fontWeight:600, color:"var(--ink)"}}>{REPORT_TYPE_LABELS[r.type]}</div>
                         <div className="muted" style={{fontSize:11, marginTop:2}}>{r.locationLabel || r.area || "Metro Cebu"} · {timeAgo(r.createdAt)}</div>
                         <div style={{fontSize:12, color:"var(--muted)", marginTop:4, lineHeight:1.5}}>{r.description.length > 70 ? r.description.slice(0,70) + "…" : r.description}</div>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 )}

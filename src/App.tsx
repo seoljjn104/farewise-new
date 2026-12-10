@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { DEFAULT_TARIFFS, formatPeso, round2 } from "./lib/fare";
 import { supabase, isSupabaseConfigured } from "./lib/supabase";
 import type { AppState, Budget, PassengerType, Tariff, Trip, User, VehicleType } from "./lib/types";
+import type { CommunityReport } from "./lib/community";
 import { Sidebar, type NavId } from "./components/Sidebar";
 import { TopBar } from "./components/TopBar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -159,6 +160,7 @@ export default function App() {
   const [tariffs] = useState<Record<VehicleType, Tariff>>(saved.tariffs ?? DEFAULT_TARIFFS);
 
   const [activePage, setActivePage] = useState<NavId>(PAGE_FROM_PATH[window.location.pathname] ?? "home");
+  const [focusedReport, setFocusedReport] = useState<CommunityReport | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const [openFaq, setOpenFaq] = useState<string | null>("What are the current jeepney fares in Metro Cebu?");
@@ -493,6 +495,7 @@ export default function App() {
             onToggleTheme={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
             onOpenBudget={() => navigateTo("budget-planner")}
             onOpenCommunity={() => navigateTo("community")}
+            onOpenCommunityReport={(r) => { setFocusedReport(r); navigateTo("fare-check"); }}
             onLogin={() => { resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
             onLogout={async () => {
               if (isSupabaseConfigured) await supabase.auth.signOut();
@@ -524,6 +527,8 @@ export default function App() {
                 budget={budget}
                 spent={spent}
                 budgetThreshold={budgetThreshold}
+                focusedReport={focusedReport}
+                onClearFocusedReport={() => setFocusedReport(null)}
               />
             )}
 
@@ -588,6 +593,7 @@ export default function App() {
                   navigateTo("community-submit");
                 }}
                 onSignIn={() => { resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
+                onViewOnMap={(r) => { setFocusedReport(r); navigateTo("fare-check"); }}
               />
             )}
 
