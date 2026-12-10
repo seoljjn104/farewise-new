@@ -3512,7 +3512,6 @@ img, svg { max-width: 100%; }
   .map-left-controls .map-ctrl-label { display:inline; white-space:normal; line-height:1.2; }
   .workspace-map .map-float-controls { top: 12px; right: auto; left: 12px; max-width: calc(100% - 24px); }
   .route-layout .map-float-controls { top: 12px; right: 12px; left: auto; }
-  .map-dir-controls .map-ctrl-label { display:inline; }
   .map-dir-controls .map-ctrl { padding:8px 10px; }
 }
 .community-selected-preview { display:grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap:16px; align-items:start; padding:16px; border:1px solid var(--line); border-radius:16px; background: var(--surface); margin: 4px 0 16px; box-shadow: var(--shadow-sm); }
