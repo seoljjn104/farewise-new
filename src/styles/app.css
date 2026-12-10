@@ -3324,3 +3324,13 @@ button.auth-backdrop {
   .route-map-toolbar-group .primary-btn, .route-map-toolbar-group .ghost-btn { flex:1; justify-content:center; min-width: 0; }
 }
 [data-theme="dark"] .route-map-toolbar { background:linear-gradient(180deg,#162221 0%, #13201f 100%); border-color:#2a3f3d; }
+/* Route edit point handles */
+.route-edit-handle { width:14px; height:14px; border-radius:999px; background:#fff; border:2px solid #0f766e; box-shadow:0 2px 6px rgba(0,0,0,.22); cursor:grab; transition:transform .12s ease, background-color .12s ease; }
+.route-edit-handle:hover { transform:scale(1.2); }
+.route-edit-handle.selected { background:#0f766e; border-color:#0a5a54; transform:scale(1.25); }
+.route-edit-handle:active { cursor:grabbing; }
+[data-theme="dark"] .route-edit-handle { background:#162221; border-color:#7fded5; }
+[data-theme="dark"] .route-edit-handle.selected { background:#2ec4b6; border-color:#7fded5; }
+.route-dirty-pill { display:inline-flex; align-items:center; padding:6px 10px; border-radius:999px; background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; font-size:11px; font-weight:700; }
+.route-map-toolbar-secondary { background:transparent; border-style:dashed; }
+[data-theme="dark"] .route-dirty-pill { background:rgba(180,83,9,.16); color:#f2c18f; border-color:rgba(180,83,9,.35); }

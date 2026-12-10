@@ -26,6 +26,15 @@ export function AdminPage(props: { authUserId: string | null }) {
   const [dir, setDir] = useState<"outbound"|"inbound">("outbound");
   const [outbound, setOutbound] = useState<{lat:number;lng:number}[]>([]);
   const [inbound, setInbound] = useState<{lat:number;lng:number}[]>([]);
+  const [histOut, setHistOut] = useState<{lat:number;lng:number}[][]>([]);
+  const [histIn, setHistIn] = useState<{lat:number;lng:number}[][]>([]);
+  const [redoOut, setRedoOut] = useState<{lat:number;lng:number}[][]>([]);
+  const [redoIn, setRedoIn] = useState<{lat:number;lng:number}[][]>([]);
+  const [selectedPointIndex, setSelectedPointIndex] = useState<number | null>(null);
+  const [showSnapPreview, setShowSnapPreview] = useState(false);
+  const [snapPreviewLine, setSnapPreviewLine] = useState<{lat:number;lng:number}[]>([]);
+  const [snapPreviewStatus, setSnapPreviewStatus] = useState<string | null>(null);
+  const [dirty, setDirty] = useState(false);
   const [fitKey, setFitKey] = useState(0);
 
   async function load() {
@@ -55,14 +64,22 @@ export function AdminPage(props: { authUserId: string | null }) {
   }
 
   async function editRoute(r: TransitRoute) {
-    setError(null); setStatus(null);
+    setError(null); setStatus(null); setSnapPreviewLine([]); setSnapPreviewStatus(null); setShowSnapPreview(false);
     setEditing({ ...r, oneWay: !!r.oneWay, isActive: r.active !== "unknown" });
     const paths = await loadRoutePaths(r.id);
-    const toPts = (geom: any) => Array.isArray(geom?.coordinates) ? geom.coordinates.map((c:any)=>({lat:c[1], lng:c[0]})) : [];
-    const out = toPts(paths.find(p=>p.direction==='outbound')?.snapped_geometry);
-    const inboundPts = toPts(paths.find(p=>p.direction==='inbound')?.snapped_geometry);
+    const toGeomPts = (geom: any) => Array.isArray(geom?.coordinates) ? geom.coordinates.map((c:any)=>({lat:c[1], lng:c[0]})) : [];
+    const toDrawPts = (row: any) => {
+      const d = Array.isArray(row?.draw_points) ? row.draw_points.map((p:any)=>({lat:Number(p.lat), lng:Number(p.lng)})).filter((p:any)=>Number.isFinite(p.lat)&&Number.isFinite(p.lng)) : [];
+      if (d.length >= 2) return d;
+      return toGeomPts(row?.snapped_geometry);
+    };
+    const outRow = paths.find(p=>p.direction==='outbound');
+    const inRow = paths.find(p=>p.direction==='inbound');
+    const out = toDrawPts(outRow);
+    const inboundPts = toDrawPts(inRow);
     setOutbound(out);
     setInbound(inboundPts);
+    setHistOut([]); setHistIn([]); setRedoOut([]); setRedoIn([]); setSelectedPointIndex(null); setDirty(false);
     setDir("outbound");
     setFitKey((k) => k + 1);
     if (out.length === 0 && inboundPts.length === 0) {
@@ -71,11 +88,105 @@ export function AdminPage(props: { authUserId: string | null }) {
       setStatus(`Route ${r.code} has no inbound path saved yet.`);
     } else if (out.length === 0) {
       setStatus(`Route ${r.code} has no outbound path saved yet.`);
+    } else {
+      setStatus(`Loaded ${r.code}. Editing uses saved draw points when available.`);
     }
   }
 
   function activePoints() { return dir === "outbound" ? outbound : inbound; }
-  function setActivePoints(next: {lat:number;lng:number}[]) { if (dir === "outbound") setOutbound(next); else setInbound(next); }
+  function setActivePointsRaw(next: {lat:number;lng:number}[]) { if (dir === "outbound") setOutbound(next); else setInbound(next); }
+  function pushHistory() {
+    const cur = activePoints();
+    if (dir === "outbound") { setHistOut(h => [...h.slice(-60), cur]); setRedoOut([]); }
+    else { setHistIn(h => [...h.slice(-60), cur]); setRedoIn([]); }
+  }
+  function setActivePoints(next: {lat:number;lng:number}[]) {
+    pushHistory();
+    setActivePointsRaw(next);
+    setDirty(true);
+    setSnapPreviewLine([]); setSnapPreviewStatus(null);
+  }
+  function undoPoint() {
+    const hist = dir === "outbound" ? histOut : histIn;
+    if (hist.length === 0) {
+      // fallback: remove last point if no history stack (e.g. first action)
+      const cur = activePoints();
+      if (cur.length === 0) return;
+      pushHistory();
+      setActivePointsRaw(cur.slice(0, -1));
+      setDirty(true);
+      return;
+    }
+    const prev = hist[hist.length - 1];
+    const cur = activePoints();
+    if (dir === "outbound") { setHistOut(h => h.slice(0,-1)); setRedoOut(r => [...r, cur]); setOutbound(prev); }
+    else { setHistIn(h => h.slice(0,-1)); setRedoIn(r => [...r, cur]); setInbound(prev); }
+    setDirty(true); setSelectedPointIndex(null); setSnapPreviewLine([]);
+  }
+  function redoPoint() {
+    const redo = dir === "outbound" ? redoOut : redoIn;
+    if (redo.length === 0) return;
+    const next = redo[redo.length - 1];
+    const cur = activePoints();
+    if (dir === "outbound") { setRedoOut(r => r.slice(0,-1)); setHistOut(h => [...h, cur]); setOutbound(next); }
+    else { setRedoIn(r => r.slice(0,-1)); setHistIn(h => [...h, cur]); setInbound(next); }
+    setDirty(true); setSelectedPointIndex(null); setSnapPreviewLine([]);
+  }
+  function deleteSelectedPoint() {
+    if (selectedPointIndex === null) return;
+    const cur = activePoints();
+    if (selectedPointIndex < 0 || selectedPointIndex >= cur.length) return;
+    if (cur.length <= 2) { setStatus("A route needs at least 2 points. Clear direction if you want to start over."); return; }
+    const next = cur.filter((_, i) => i !== selectedPointIndex);
+    setActivePoints(next);
+    setSelectedPointIndex(null);
+  }
+  function insertPointAfterSelected() {
+    const cur = activePoints();
+    if (cur.length < 2) return;
+    let idx = selectedPointIndex ?? (cur.length - 2);
+    if (idx >= cur.length - 1) idx = cur.length - 2;
+    if (idx < 0) idx = 0;
+    const a = cur[idx];
+    const b = cur[idx + 1];
+    if (!a || !b) return;
+    const mid = { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 };
+    const next = [...cur.slice(0, idx + 1), mid, ...cur.slice(idx + 1)];
+    setActivePoints(next);
+    setSelectedPointIndex(idx + 1);
+  }
+  function copyOutboundToInboundReverse() {
+    if (outbound.length < 2) { setStatus("Draw outbound first."); return; }
+    pushHistoryFor("inbound");
+    const reversed = [...outbound].reverse();
+    setInbound(reversed);
+    setDirty(true);
+    setSnapPreviewLine([]); setSnapPreviewStatus(null);
+    setSelectedPointIndex(null);
+    setStatus("Copied outbound to inbound (reversed). Review and save.");
+  }
+  function pushHistoryFor(target: "outbound"|"inbound") {
+    const cur = target === "outbound" ? outbound : inbound;
+    if (target === "outbound") { setHistOut(h => [...h.slice(-60), cur]); setRedoOut([]); }
+    else { setHistIn(h => [...h.slice(-60), cur]); setRedoIn([]); }
+  }
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select" || (e.target as HTMLElement | null)?.isContentEditable) return;
+      const z = e.key.toLowerCase() === "z";
+      const y = e.key.toLowerCase() === "y";
+      if ((e.ctrlKey || e.metaKey) && z && !e.shiftKey) { e.preventDefault(); undoPoint(); }
+      if ((e.ctrlKey || e.metaKey) && (y || (z && e.shiftKey))) { e.preventDefault(); redoPoint(); }
+      if ((e.key === "Delete" || e.key === "Backspace") && selectedPointIndex !== null) { e.preventDefault(); deleteSelectedPoint(); }
+      if (e.key === "Escape") { setSelectedPointIndex(null); }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPointIndex, outbound, inbound, dir, histOut, histIn, redoOut, redoIn]);
+
   const selectedReport = useMemo(() => reports.find(r=>r.id===selectedReportId) ?? null, [reports, selectedReportId]);
   const suggestedLine = useMemo(() => {
     const g:any = selectedReport?.suggestedSnappedGeometry;
@@ -94,10 +205,26 @@ export function AdminPage(props: { authUserId: string | null }) {
       await supabase.from("admin_audit_logs").insert({ actor_user_id: props.authUserId, action: "delete_route", entity: "routes", entity_id: editing.id, details: { code: editing.code, name: editing.name } });
       setStatus(`Deleted route ${editing.code || label}.`);
       setEditing({ area: "Cebu City", vehicleType: "traditional_jeepney", active: "active_or_inactive", oneWay: false, isActive: true });
-      setOutbound([]); setInbound([]); setSelectedReportId("");
+      setOutbound([]); setInbound([]); setHistOut([]); setHistIn([]); setRedoOut([]); setRedoIn([]); setSelectedPointIndex(null); setDirty(false); setSnapPreviewLine([]); setSnapPreviewStatus(null); setSelectedReportId("");
       await load();
     } catch (e:any) { setError(e.message || "Failed to delete route."); }
     finally { setSavingId(null); }
+  }
+
+  async function previewSnap() {
+    const ptsNow = activePoints();
+    if (ptsNow.length < 2) return;
+    setSavingId("preview"); setSnapPreviewStatus(null);
+    try {
+      const result = await snapPathToRoads(ptsNow);
+      setSnapPreviewLine(result.snapped);
+      setShowSnapPreview(true);
+      setSnapPreviewStatus(result.status === "snapped" ? `Snap preview ready (${result.snapped.length} points).` : "Snap preview unavailable (showing fallback/original line).");
+    } catch (e:any) {
+      setSnapPreviewStatus(e?.message || "Failed to preview snap.");
+    } finally {
+      setSavingId(null);
+    }
   }
 
   async function saveCurrentRoute() {
@@ -121,7 +248,7 @@ export function AdminPage(props: { authUserId: string | null }) {
         await saveRoutePath(routeId, "inbound", inbound, inSnap.snapped, inSnap.status);
       }
       await supabase.from("admin_audit_logs").insert({ actor_user_id: props.authUserId, action: "save_route", entity: "routes", entity_id: routeId, details: { code, outboundPoints: outbound.length, inboundPoints: inbound.length, oneWay: !!editing.oneWay } });
-      setStatus(`Saved route ${code}.`); setEditing((p)=>({ ...p, id: routeId, code, name })); await load();
+      setStatus(`Saved route ${code}.`); setEditing((p)=>({ ...p, id: routeId, code, name })); setDirty(false); setHistOut([]); setHistIn([]); setRedoOut([]); setRedoIn([]); await load();
     } catch (e:any) { setError(e.message || "Failed to save route."); }
     finally { setSavingId(null); }
   }
@@ -158,7 +285,7 @@ export function AdminPage(props: { authUserId: string | null }) {
           <div className="block-head"><div><div className="block-title">Route editor</div><div className="block-sub">Create/edit a route and draw the actual vehicle path. Click the map to add points. Save will snap the line to roads (Mapbox).</div></div><button type="button" className="ghost-btn" onClick={()=>void load()}>{loading?"Loading...":"Refresh"}</button></div>
           <div className="route-layout">
             <div style={{display:"grid", gap:10}}>
-              <label className="field-label">Existing route<select className="select" value={editing.id || ""} onChange={(e)=>{ const r=routes.find(x=>x.id===e.target.value); if(r) void editRoute(r); else { setEditing({ area:"Cebu City", vehicleType:"traditional_jeepney", active:"active_or_inactive", oneWay:false, isActive:true }); setOutbound([]); setInbound([]);} }}>
+              <label className="field-label">Existing route<select className="select" value={editing.id || ""} onChange={(e)=>{ const r=routes.find(x=>x.id===e.target.value); if(r) void editRoute(r); else { setEditing({ area:"Cebu City", vehicleType:"traditional_jeepney", active:"active_or_inactive", oneWay:false, isActive:true }); setOutbound([]); setInbound([]); setHistOut([]); setHistIn([]); setRedoOut([]); setRedoIn([]); setSelectedPointIndex(null); setDirty(false); setSnapPreviewLine([]); setSnapPreviewStatus(null); setStatus(null); } }}>
                 <option value="">New route</option>
                 {routes.map(r => <option key={r.id} value={r.id}>{r.code} - {r.name}</option>)}
               </select></label>
@@ -187,43 +314,64 @@ export function AdminPage(props: { authUserId: string | null }) {
             <div style={{display:"grid", gap:10}}>
               <div className="route-map-toolbar" aria-label="Route drawing controls">
                 <div className="route-map-toolbar-group">
-                  <button type="button" className={dir==="outbound"?"primary-btn":"ghost-btn"} onClick={()=>setDir("outbound")}>Outbound ({outbound.length})</button>
-                  {!editing.oneWay && <button type="button" className={dir==="inbound"?"primary-btn":"ghost-btn"} onClick={()=>setDir("inbound")}>Inbound ({inbound.length})</button>}
+                  <button type="button" className={dir==="outbound"?"primary-btn":"ghost-btn"} onClick={()=>{ setDir("outbound"); setSelectedPointIndex(null); setFitKey(k=>k+1); }}>Outbound ({outbound.length})</button>
+                  {!editing.oneWay && <button type="button" className={dir==="inbound"?"primary-btn":"ghost-btn"} onClick={()=>{ setDir("inbound"); setSelectedPointIndex(null); setFitKey(k=>k+1); }}>Inbound ({inbound.length})</button>}
+                  {dirty && <span className="route-dirty-pill">Unsaved changes</span>}
                 </div>
                 <div className="route-map-toolbar-group">
-                  <button type="button" className="ghost-btn" onClick={()=>setActivePoints(pts.slice(0,-1))} disabled={pts.length===0}>Undo point</button>
-                  <button type="button" className="ghost-btn" onClick={()=>setActivePoints([])} disabled={pts.length===0}>Clear direction</button>
-                  <button type="button" className="ghost-btn" onClick={()=>setFitKey(k=>k+1)} disabled={pts.length===0}>Fit to path</button>
+                  <button type="button" className="ghost-btn" onClick={undoPoint} disabled={pts.length===0 && (dir==="outbound"?histOut.length===0:histIn.length===0)}>Undo</button>
+                  <button type="button" className="ghost-btn" onClick={redoPoint} disabled={(dir==="outbound"?redoOut.length===0:redoIn.length===0)}>Redo</button>
+                  <button type="button" className="ghost-btn" onClick={insertPointAfterSelected} disabled={pts.length<2}>Insert point</button>
+                  <button type="button" className="ghost-btn" onClick={deleteSelectedPoint} disabled={selectedPointIndex===null || pts.length<=2}>Delete point</button>
+                  <button type="button" className="ghost-btn" onClick={()=>setActivePoints([])} disabled={pts.length===0}>Clear</button>
+                  <button type="button" className="ghost-btn" onClick={()=>setFitKey(k=>k+1)} disabled={pts.length===0}>Fit</button>
+                </div>
+              </div>
+              <div className="route-map-toolbar route-map-toolbar-secondary" aria-label="More route actions">
+                <div className="route-map-toolbar-group">
+                  <button type="button" className="ghost-btn" onClick={copyOutboundToInboundReverse} disabled={outbound.length<2 || !!editing.oneWay}>Copy outbound → inbound (reverse)</button>
+                  <button type="button" className="ghost-btn" onClick={()=>void previewSnap()} disabled={pts.length<2 || savingId==="preview"}>{savingId==="preview"?"Snapping...":"Preview snap"}</button>
+                  <button type="button" className="ghost-btn" onClick={()=>{ setShowSnapPreview(v=>!v); if(!snapPreviewLine.length) void previewSnap(); }} disabled={pts.length<2}>{showSnapPreview?"Hide snap preview":"Show snap preview"}</button>
+                </div>
+                <div className="muted" style={{fontSize:12}}>
+                  {pts.length} pts{selectedPointIndex!==null ? ` · selected #${selectedPointIndex+1}` : ""} · right-click map to undo · Ctrl+Z / Ctrl+Y
                 </div>
               </div>
               <CommuteMap
                 origin={pts[0] ? { label: `${editing.code||"Route"} ${dir} start`, lat: pts[0].lat, lng: pts[0].lng } : null}
                 dest={pts.length>1 ? { label: `${editing.code||"Route"} ${dir} end`, lat: pts[pts.length-1].lat, lng: pts[pts.length-1].lng } : null}
                 routeLine={pts}
-                extraLine={suggestedLine}
-                extraLineColor="#c2410c"
+                extraLine={showSnapPreview && snapPreviewLine.length>1 ? snapPreviewLine : suggestedLine}
+                extraLineColor={showSnapPreview && snapPreviewLine.length>1 ? "#2563eb" : "#c2410c"}
                 pins={selectedReport ? [{lat:selectedReport.lat,lng:selectedReport.lng,color:"#c2410c",label:"!",title:"Reported location"}] : []}
                 activePick="origin"
                 fitKey={fitKey}
                 fitMode="fitKeyOnly"
                 mapTitle="Route path map"
-                mapHelpText={`Drawing ${dir}. Click to add points. Drag start/end to adjust. Map stays put while drawing — use “Fit to path” when needed.`}
-                activePickLabel={`Drawing ${dir} path`}
+                mapHelpText={`Drawing ${dir}. Click to add points. Drag any point to adjust. Right-click map to undo. Use Fit when needed.`}
+                activePickLabel={`Drawing ${dir} path${dirty ? " (unsaved)" : ""}`}
                 originLabel="Route start"
                 destLabel="Route end"
-                mapAriaLabel="Interactive map. Click to add route path points."
+                mapAriaLabel="Interactive map. Click to add route path points. Right-click to undo last point."
                 showABControls={false}
                 showMyLocation={false}
                 clearLabel="Clear direction points"
-                onMapClick={(p)=>setActivePoints([...pts,p])}
-                onPick={(p)=>setActivePoints([...pts,p])}
+                onMapClick={(p)=>{ setActivePoints([...pts,p]); setSelectedPointIndex(pts.length); }}
+                onPick={(p)=>{ setActivePoints([...pts,p]); setSelectedPointIndex(pts.length); }}
                 onDragOrigin={(p)=>{ if(pts.length){ const n=[...pts]; n[0]=p; setActivePoints(n);} }}
                 onDragDest={(p)=>{ if(pts.length){ const n=[...pts]; n[n.length-1]=p; setActivePoints(n);} }}
+                onMovePoint={(index,p)=>{ if(index<0||index>=pts.length) return; const n=[...pts]; n[index]=p; setActivePoints(n); setSelectedPointIndex(index); }}
+                onDeletePoint={(index)=>{ if(pts.length<=2) return; const n=pts.filter((_,i)=>i!==index); setActivePoints(n); setSelectedPointIndex(null); }}
+                onSelectPoint={(index)=>setSelectedPointIndex(index)}
+                editPoints={pts}
+                selectedPointIndex={selectedPointIndex}
+                onUndo={undoPoint}
                 onUseMyLocation={()=>{}}
                 onClear={()=>setActivePoints([])}
                 onSwap={()=>{}}
                 locating={false}
               />
+              {snapPreviewStatus && <div className="muted" style={{fontSize:12}}>{snapPreviewStatus}</div>}
               {selectedReport && <div className="inline-note" style={{marginTop:10}}><strong>Previewing report:</strong> {REPORT_TYPE_LABELS[selectedReport.type]} ({selectedReport.status}){selectedReport.locationLabel ? ` - ${selectedReport.locationLabel}` : ""}. Orange dashed line shows the suggested path.</div>}
             </div>
           </div>

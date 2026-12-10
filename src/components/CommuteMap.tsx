@@ -46,6 +46,13 @@ type Props = {
   clearLabel?: string;
   mapAriaLabel?: string;
   topRightContent?: React.ReactNode;
+  editPoints?: LatLng[];
+  selectedPointIndex?: number | null;
+  onSelectPoint?: (index: number) => void;
+  onMovePoint?: (index: number, p: LatLng) => void;
+  onDeletePoint?: (index: number) => void;
+  onInsertPoint?: (index: number, p: LatLng) => void;
+  onUndo?: () => void;
 };
 
 export function CommuteMap(props: Props) {
@@ -58,6 +65,7 @@ export function CommuteMap(props: Props) {
   const originMarkerRef = useRef<mapboxgl.Marker | null>(null);
   const destMarkerRef = useRef<mapboxgl.Marker | null>(null);
   const pinMarkersRef = useRef<mapboxgl.Marker[]>([]);
+  const editMarkersRef = useRef<mapboxgl.Marker[]>([]);
   const propsRef = useRef(props);
   propsRef.current = props;
 
@@ -90,6 +98,11 @@ export function CommuteMap(props: Props) {
       const p = { lat: e.lngLat.lat, lng: e.lngLat.lng };
       if (propsRef.current.onMapClick) propsRef.current.onMapClick(p);
       else propsRef.current.onPick(p);
+    });
+
+    map.on("contextmenu", (e) => {
+      e.preventDefault();
+      propsRef.current.onUndo?.();
     });
 
     // keyboard/accessibility labels for controls
@@ -202,6 +215,40 @@ export function CommuteMap(props: Props) {
       pinMarkersRef.current.push(marker);
     }
   }, [JSON.stringify(props.pins ?? [])]);
+
+  // editable middle-point handles
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    editMarkersRef.current.forEach(m => m.remove());
+    editMarkersRef.current = [];
+    const pts = props.editPoints ?? [];
+    if (pts.length < 3) return;
+    const maxHandles = 120;
+    const step = pts.length <= maxHandles ? 1 : Math.ceil(pts.length / maxHandles);
+    for (let i = 1; i < pts.length - 1; i++) {
+      const isSelected = props.selectedPointIndex === i;
+      if (!isSelected && i % step !== 0) continue;
+      const p = pts[i];
+      const el = document.createElement("div");
+      el.className = "route-edit-handle" + (isSelected ? " selected" : "");
+      el.title = `Point ${i + 1} (drag to move, click to select)`;
+      el.tabIndex = 0;
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-label", `Route point ${i + 1}`);
+      el.addEventListener("click", (ev) => { ev.stopPropagation(); propsRef.current.onSelectPoint?.(i); });
+      el.addEventListener("keydown", (ev) => {
+        if (ev.key === "Delete" || ev.key === "Backspace") { ev.preventDefault(); propsRef.current.onDeletePoint?.(i); }
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); propsRef.current.onSelectPoint?.(i); }
+      });
+      const marker = new mapboxgl.Marker({ element: el, draggable: true, anchor: "center" }).setLngLat([p.lng, p.lat]).addTo(map);
+      marker.on("dragend", () => {
+        const ll = marker.getLngLat();
+        propsRef.current.onMovePoint?.(i, { lat: ll.lat, lng: ll.lng });
+      });
+      editMarkersRef.current.push(marker);
+    }
+  }, [JSON.stringify(props.editPoints ?? []), props.selectedPointIndex]);
 
   // fit bounds (explicit key or auto)
   useEffect(() => {
