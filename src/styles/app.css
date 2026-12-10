@@ -3467,3 +3467,5 @@ textarea.search-input { min-height: 96px; resize: vertical; line-height: 1.6; }
 /* Page shell spacing */
 .page-shell { padding: 24px 32px 40px; max-width: 1440px; margin: 0 auto; width: 100%; }
 @media (max-width: 768px) { .page-shell { padding: 18px 16px 28px; } }
+.community-hero-actions { padding-top: 18px; }
+.community-page-hero { display:block; padding: 8px 0 24px; }

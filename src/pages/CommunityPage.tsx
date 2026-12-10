@@ -47,10 +47,11 @@ export function CommunityPage(props: { isSignedIn: boolean; onSubmitReport: () =
             <span className="community-hero-pill"><strong>{counts.congestion}</strong> traffic</span>
             <span className="community-hero-pill"><strong>{counts.route}</strong> route</span>
           </div>
+          <div className="community-hero-actions">
+            <button type="button" className="primary-btn" onClick={props.onSubmitReport}>{props.isSignedIn ? "Report an issue" : "Sign in to report an issue"}</button>
+          </div>
         </div>
-        <div className="community-hero-actions">
-          <button type="button" className="primary-btn" onClick={props.onSubmitReport}>{props.isSignedIn ? "Submit a report" : "Sign in to submit a report"}</button>
-        </div>
+
       </div>
 
       <section className="planner-block community-feed" aria-labelledby="reports-feed-title">
@@ -74,7 +75,7 @@ export function CommunityPage(props: { isSignedIn: boolean; onSubmitReport: () =
           <div className="community-empty">
             <div className="community-empty-title">No active reports yet</div>
             <p className="community-empty-text">When commuters report floods, traffic, or route issues, they will appear here.</p>
-            <button type="button" className="primary-btn" onClick={props.onSubmitReport}>{props.isSignedIn ? "Submit a report" : "Sign in to submit a report"}</button>
+            <button type="button" className="primary-btn" onClick={props.onSubmitReport}>{props.isSignedIn ? "Report an issue" : "Sign in to report an issue"}</button>
           </div>
         ) : (
           <div className="community-report-list">
