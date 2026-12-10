@@ -17,6 +17,51 @@ import { passengerLabel } from "../lib/passenger";
 
 function uid() { return Math.random().toString(36).slice(2, 10); }
 
+function haversineKm(a: LatLng, b: LatLng) {
+  const R = 6371;
+  const toRad = (v: number) => (v * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const s1 = Math.sin(dLat / 2);
+  const s2 = Math.sin(dLng / 2);
+  const h = s1 * s1 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * s2 * s2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function projectToSegment(p: LatLng, a: LatLng, b: LatLng) {
+  const lat0 = ((a.lat + b.lat) / 2) * Math.PI / 180;
+  const ax = a.lng * Math.cos(lat0), ay = a.lat;
+  const bx = b.lng * Math.cos(lat0), by = b.lat;
+  const px = p.lng * Math.cos(lat0), py = p.lat;
+  const dx = bx - ax, dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 === 0 ? 0 : ((px - ax) * dx + (py - ay) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return { point: { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }, t };
+}
+function nearestOnPolyline(p: LatLng, line: LatLng[]) {
+  let best = { point: line[0], index: 0, t: 0, distKm: Infinity, alongKm: 0 };
+  let cum = 0;
+  for (let i = 0; i < line.length - 1; i++) {
+    const a = line[i], b = line[i + 1];
+    const proj = projectToSegment(p, a, b);
+    const d = haversineKm(p, proj.point);
+    const along = cum + haversineKm(a, proj.point);
+    if (d < best.distKm) best = { point: proj.point, index: i, t: proj.t, distKm: d, alongKm: along };
+    cum += haversineKm(a, b);
+  }
+  return best;
+}
+function slicePolyline(line: LatLng[], start: { index: number; t: number; point: LatLng }, end: { index: number; t: number; point: LatLng }) {
+  if (start.index > end.index || (start.index === end.index && start.t > end.t)) {
+    const rev = slicePolyline(line, end, start);
+    return [...rev].reverse();
+  }
+  const pts: LatLng[] = [start.point];
+  for (let i = start.index + 1; i <= end.index; i++) pts.push(line[i]);
+  pts.push(end.point);
+  return pts.filter((p, i) => i === 0 || haversineKm(p, pts[i - 1]) > 0.0005);
+}
+
 type Props = {
   user: User | null;
   authUserId: string | null;
@@ -78,6 +123,10 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
   const [routePathFitKey, setRoutePathFitKey] = useState(0);
   const [desktopPanelOpen, setDesktopPanelOpen] = useState(false);
   const [sheetSnap, setSheetSnap] = useState<"collapsed" | "half" | "expanded" | "free">("collapsed");
+  const routePathRef = useRef({ dir: "outbound" as "outbound" | "inbound", outbound: [] as LatLng[], inbound: [] as LatLng[] });
+  routePathRef.current = { dir: routePathDir, outbound: routePathOutbound, inbound: routePathInbound };
+  const selectedRouteRef = useRef<TransitRoute | null>(null);
+  selectedRouteRef.current = selectedRoute;
 
   useEffect(() => {
     if (!selectedRoute) { setRoutePathOutbound([]); setRoutePathInbound([]); setRoutePathDir("outbound"); return; }
@@ -100,6 +149,14 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
     return () => { cancelled = true; };
   }, [selectedRoute?.id]);
 
+  useEffect(() => {
+    const has = routePathOutbound.length >= 2 || routePathInbound.length >= 2;
+    if (origin && dest && selectedRoute && has) {
+      void computeRoute(origin, dest);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routePathDir, routePathOutbound, routePathInbound]);
+
   // --- Search suggestions ---
   useEffect(() => {
     if (originQuery.trim().length < 3 || origin?.label === originQuery) { setOriginSug([]); return; }
@@ -119,14 +176,55 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
 
   async function computeRoute(a: Place, b: Place) {
     const req = ++routeReq.current;
-    setLoadingRoute(true); setError(""); setStatus("Calculating road route...");
+    setLoadingRoute(true); setError(""); setStatus("Calculating route...");
     try {
+      const rp = routePathRef.current;
+      const activePath = rp.dir === "inbound" ? rp.inbound : rp.outbound;
+      const useRoutePath = !!selectedRouteRef.current && activePath.length >= 2;
+
+      if (useRoutePath) {
+        const start = nearestOnPolyline(a, activePath);
+        const end = nearestOnPolyline(b, activePath);
+        let distKm = Math.abs(end.alongKm - start.alongKm);
+        let seg = slicePolyline(activePath, start, end);
+        let directionNote = "";
+
+        // If points are in reverse order on this direction, try the other direction if available.
+        if (end.alongKm < start.alongKm) {
+          const otherDir = rp.dir === "outbound" ? "inbound" : "outbound";
+          const otherPath = otherDir === "inbound" ? rp.inbound : rp.outbound;
+          if (otherPath.length >= 2) {
+            const s2 = nearestOnPolyline(a, otherPath);
+            const e2 = nearestOnPolyline(b, otherPath);
+            if (e2.alongKm >= s2.alongKm) {
+              // auto-switch to the direction that matches travel order
+              distKm = Math.abs(e2.alongKm - s2.alongKm);
+              seg = slicePolyline(otherPath, s2, e2);
+              directionNote = ` (switched to ${otherDir} direction)`;
+              setRoutePathDir(otherDir);
+            } else {
+              directionNote = " (points are in reverse order on route)";
+            }
+          } else {
+            directionNote = " (points are in reverse order on route)";
+          }
+        }
+
+        if (req !== routeReq.current) return;
+        setRouteLine(seg);
+        setRouteDistanceKm(distKm);
+        syncDistance(distKm);
+        setDistanceMode("route");
+        setStatus(`Fare based on ${selectedRouteRef.current?.code ?? "selected route"} route path${directionNote}.`);
+        return;
+      }
+
       const r = await routeOsrm(a, b);
       if (req !== routeReq.current) return;
       setRouteLine(r.geometry);
       setRouteDistanceKm(r.distanceKm);
       syncDistance(r.distanceKm);
-      setDistanceMode(selectedRoute ? "route" : "road");
+      setDistanceMode("road");
       setStatus("");
     } catch {
       if (req !== routeReq.current) return;
@@ -149,9 +247,14 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
 
   async function applyPoint(which: "origin" | "dest", point: LatLng, opts?: { debounce?: boolean }) {
     setError("");
+    const rp = routePathRef.current;
+    const activePath = rp.dir === "inbound" ? rp.inbound : rp.outbound;
+    const useRouteSnap = !!selectedRouteRef.current && activePath.length >= 2;
+    const snapped = useRouteSnap ? nearestOnPolyline(point, activePath) : null;
+    const finalPoint = snapped ? snapped.point : point;
     try {
-      const label = await reverseGeocode(point);
-      const place: Place = { label, lat: point.lat, lng: point.lng };
+      const label = await reverseGeocode(finalPoint);
+      const place: Place = { label, lat: finalPoint.lat, lng: finalPoint.lng };
       if (which === "origin") {
         setOrigin(place); setOriginQuery(label); setOriginSug([]);
         if (dest) (opts?.debounce ? scheduleComputeRoute(place, dest) : void computeRoute(place, dest));
@@ -161,7 +264,7 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
         if (origin) (opts?.debounce ? scheduleComputeRoute(origin, place) : void computeRoute(origin, place));
       }
     } catch {
-      const place: Place = { label: `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`, lat: point.lat, lng: point.lng };
+      const place: Place = { label: `${finalPoint.lat.toFixed(5)}, ${finalPoint.lng.toFixed(5)}`, lat: finalPoint.lat, lng: finalPoint.lng };
       if (which === "origin") {
         setOrigin(place); setOriginQuery(place.label);
         if (dest) (opts?.debounce ? scheduleComputeRoute(place, dest) : void computeRoute(place, dest));
@@ -171,6 +274,7 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
         if (origin) (opts?.debounce ? scheduleComputeRoute(origin, place) : void computeRoute(origin, place));
       }
     }
+    if (snapped) setStatus(`Snapped to ${selectedRouteRef.current?.code ?? "route"} ${rp.dir} route.`);
   }
 
   function swapPoints() {
