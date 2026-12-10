@@ -26,6 +26,7 @@ export function AdminPage(props: { authUserId: string | null }) {
   const [dir, setDir] = useState<"outbound"|"inbound">("outbound");
   const [outbound, setOutbound] = useState<{lat:number;lng:number}[]>([]);
   const [inbound, setInbound] = useState<{lat:number;lng:number}[]>([]);
+  const [fitKey, setFitKey] = useState(0);
 
   async function load() {
     if (!isSupabaseConfigured) { setError("Supabase is not configured."); setLoading(false); return; }
@@ -63,6 +64,7 @@ export function AdminPage(props: { authUserId: string | null }) {
     setOutbound(out);
     setInbound(inboundPts);
     setDir("outbound");
+    setFitKey((k) => k + 1);
     if (out.length === 0 && inboundPts.length === 0) {
       setStatus(`Route ${r.code} has no saved path yet. Draw outbound${r.oneWay ? "" : " and inbound"} points, then save.`);
     } else if (!r.oneWay && inboundPts.length === 0) {
@@ -182,7 +184,18 @@ export function AdminPage(props: { authUserId: string | null }) {
                 {editing.id && <button type="button" className="ghost-btn" onClick={()=>void removeRoute()} disabled={savingId==="route" || savingId==="route-delete"} style={{color:"#b42318", borderColor:"#f2c8c4"}}>{savingId==="route-delete"?"Deleting...":"Delete route"}</button>}
               </div>
             </div>
-            <div>
+            <div style={{display:"grid", gap:10}}>
+              <div className="route-map-toolbar" aria-label="Route drawing controls">
+                <div className="route-map-toolbar-group">
+                  <button type="button" className={dir==="outbound"?"primary-btn":"ghost-btn"} onClick={()=>setDir("outbound")}>Outbound ({outbound.length})</button>
+                  {!editing.oneWay && <button type="button" className={dir==="inbound"?"primary-btn":"ghost-btn"} onClick={()=>setDir("inbound")}>Inbound ({inbound.length})</button>}
+                </div>
+                <div className="route-map-toolbar-group">
+                  <button type="button" className="ghost-btn" onClick={()=>setActivePoints(pts.slice(0,-1))} disabled={pts.length===0}>Undo point</button>
+                  <button type="button" className="ghost-btn" onClick={()=>setActivePoints([])} disabled={pts.length===0}>Clear direction</button>
+                  <button type="button" className="ghost-btn" onClick={()=>setFitKey(k=>k+1)} disabled={pts.length===0}>Fit to path</button>
+                </div>
+              </div>
               <CommuteMap
                 origin={pts[0] ? { label: `${editing.code||"Route"} ${dir} start`, lat: pts[0].lat, lng: pts[0].lng } : null}
                 dest={pts.length>1 ? { label: `${editing.code||"Route"} ${dir} end`, lat: pts[pts.length-1].lat, lng: pts[pts.length-1].lng } : null}
@@ -191,8 +204,10 @@ export function AdminPage(props: { authUserId: string | null }) {
                 extraLineColor="#c2410c"
                 pins={selectedReport ? [{lat:selectedReport.lat,lng:selectedReport.lng,color:"#c2410c",label:"!",title:"Reported location"}] : []}
                 activePick="origin"
+                fitKey={fitKey}
+                fitMode="fitKeyOnly"
                 mapTitle="Route path map"
-                mapHelpText={`Drawing ${dir}. Click the map to add route points in order. Drag the start/end marker to adjust. ${editing.oneWay ? "This route is one-way (no inbound path)." : "Switch direction to draw inbound/outbound separately."}`}
+                mapHelpText={`Drawing ${dir}. Click to add points. Drag start/end to adjust. Map stays put while drawing — use “Fit to path” when needed.`}
                 activePickLabel={`Drawing ${dir} path`}
                 originLabel="Route start"
                 destLabel="Route end"

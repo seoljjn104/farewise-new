@@ -3314,3 +3314,13 @@ button.auth-backdrop {
 [data-theme="dark"] .community-field-icon { background: rgba(46,196,182,.12); color:#7fded5; }
 [data-theme="dark"] .community-char-count { color:#9bb5b1; }
 [data-theme="dark"] .community-char-count.near { color:#f2c18f; }
+/* Route editor map toolbar */
+.route-map-toolbar { display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 12px; border:1px solid #dbe7e5; border-radius:14px; background:linear-gradient(180deg,#fcfefd 0%, #f7fbfa 100%); }
+.route-map-toolbar-group { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.route-map-toolbar .primary-btn, .route-map-toolbar .ghost-btn { padding:9px 12px; font-size:12px; }
+@media (max-width: 700px) {
+  .route-map-toolbar { padding:10px; }
+  .route-map-toolbar-group { width:100%; }
+  .route-map-toolbar-group .primary-btn, .route-map-toolbar-group .ghost-btn { flex:1; justify-content:center; min-width: 0; }
+}
+[data-theme="dark"] .route-map-toolbar { background:linear-gradient(180deg,#162221 0%, #13201f 100%); border-color:#2a3f3d; }

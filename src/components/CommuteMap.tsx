@@ -35,6 +35,7 @@ type Props = {
   extraLine?: LatLng[];
   extraLineColor?: string;
   fitKey?: string | number;
+  fitMode?: "auto" | "fitKeyOnly";
   originLabel?: string;
   destLabel?: string;
   mapTitle?: string;
@@ -44,6 +45,7 @@ type Props = {
   showMyLocation?: boolean;
   clearLabel?: string;
   mapAriaLabel?: string;
+  topRightContent?: React.ReactNode;
 };
 
 export function CommuteMap(props: Props) {
@@ -201,20 +203,39 @@ export function CommuteMap(props: Props) {
     }
   }, [JSON.stringify(props.pins ?? [])]);
 
-  // fit bounds
+  // fit bounds (explicit key or auto)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const points = [props.origin, props.dest, ...(props.pins ?? []), ...(props.extraLine ?? [])].filter(Boolean) as LatLng[];
     if (points.length === 0) return;
     if (points.length === 1) {
-      map.easeTo({ center: [points[0].lng, points[0].lat], zoom: 15, duration: 0 });
+      map.easeTo({ center: [points[0].lng, points[0].lat], zoom: Math.max(map.getZoom(), 15), duration: 250 });
       return;
     }
     const bounds = new mapboxgl.LngLatBounds();
     for (const p of points) bounds.extend([p.lng, p.lat]);
-    map.fitBounds(bounds, { padding: 60, duration: 0 });
-  }, [props.origin?.lat, props.origin?.lng, props.dest?.lat, props.dest?.lng]);
+    map.fitBounds(bounds, { padding: 60, duration: 250 });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.fitKey]);
+
+  useEffect(() => {
+    if (props.fitMode === "fitKeyOnly") return;
+    const map = mapRef.current;
+    if (!map) return;
+    const points = [props.origin, props.dest].filter(Boolean) as LatLng[];
+    if (points.length === 0) return;
+    if (points.length === 1) {
+      // Don't fight the user while drawing/placing; only nudge if far away.
+      const current = map.getCenter();
+      const dist = Math.hypot(current.lng - points[0].lng, current.lat - points[0].lat);
+      if (dist > 0.25) map.easeTo({ center: [points[0].lng, points[0].lat], zoom: Math.max(map.getZoom(), 14), duration: 200 });
+      return;
+    }
+    const bounds = new mapboxgl.LngLatBounds();
+    for (const p of points) bounds.extend([p.lng, p.lat]);
+    map.fitBounds(bounds, { padding: 60, duration: 200 });
+  }, [props.fitMode, props.origin?.lat, props.origin?.lng, props.dest?.lat, props.dest?.lng]);
 
   const defaultHelp = props.origin && props.dest
     ? "Route ready. Drag pins to adjust, or use the search fields in Trip details."
