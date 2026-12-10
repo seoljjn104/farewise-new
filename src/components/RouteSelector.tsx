@@ -4,11 +4,7 @@ import type { TransitRoute } from "../lib/routes";
 type Props = {
   routes: TransitRoute[];
   selected: TransitRoute | null;
-  rideOnStop: string;
-  dropOffStop: string;
   onSelect: (r: TransitRoute | null) => void;
-  onRideOnChange: (stop: string) => void;
-  onDropOffChange: (stop: string) => void;
 };
 
 const ROW_H = 96; // approx row height for virtualization
@@ -18,7 +14,7 @@ const OVERSCAN = 4;
  * Route picker with search/filter and virtualized list rendering.
  * Virtualization keeps scrolling smooth as the route dataset grows.
  */
-export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSelect, onRideOnChange, onDropOffChange }: Props) {
+export function RouteSelector({ routes, selected, onSelect }: Props) {
   const [q, setQ] = useState("");
   const [area, setArea] = useState("all");
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -77,8 +73,8 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
     <div className="planner-block route-selector">
       <div className="block-head">
         <div>
-          <div className="block-title">Jeepney route & stops</div>
-          <div className="block-sub">Recommended. Pick a route, then choose where you'll get on and get off for a more realistic estimate.</div>
+          <div className="block-title">Jeepney route</div>
+          <div className="block-sub">Pick a route to snap your ride to its actual path. Then click the map to set where you get on and off.</div>
         </div>
         {selected && <button className="ghost-btn" onClick={() => onSelect(null)}>Clear</button>}
       </div>
@@ -142,30 +138,12 @@ export function RouteSelector({ routes, selected, rideOnStop, dropOffStop, onSel
           <div className="selected-route-head">
             <div>
               <div className="selected-route-label">Selected route</div>
-              <div className="selected-route-name">{selected.code} <span className="muted">Â· {selected.area}</span></div>
+              <div className="selected-route-name">{selected.code} <span className="muted">? {selected.area}</span></div>
             </div>
           </div>
-
-          <div className="stop-select-grid">
-            <label className="mini-field">
-              <span>Ride on at</span>
-              <select value={rideOnStop} onChange={(e) => onRideOnChange(e.target.value)}>
-                <option value="">Select stop...</option>
-                {selected.keyStops.map((stop) => <option key={"on-" + stop} value={stop}>{stop}</option>)}
-              </select>
-            </label>
-            <label className="mini-field">
-              <span>Drop off at</span>
-              <select value={dropOffStop} onChange={(e) => onDropOffChange(e.target.value)}>
-                <option value="">Select stop...</option>
-                {selected.keyStops.map((stop) => <option key={"off-" + stop} value={stop}>{stop}</option>)}
-              </select>
-            </label>
-          </div>
-
-          <div className="selected-route-stops"><strong>Stops:</strong> {selected.keyStops.join(" â†’ ")}</div>
-          <div className="selected-route-note">{selected.notes}</div>
-          <a className="selected-route-source" href={selected.sourceUrl} target="_blank" rel="noreferrer">Source: Cebu Bus Spotters route guide</a>
+          {selected.keyStops.length > 0 && <div className="selected-route-stops"><strong>Stops:</strong> {selected.keyStops.join(" ? ")}</div>}
+          {selected.notes && <div className="selected-route-note">{selected.notes}</div>}
+          {selected.sourceUrl && <a className="selected-route-source" href={selected.sourceUrl} target="_blank" rel="noreferrer">Source: Cebu Bus Spotters route guide</a>}
         </div>
       )}
     </div>

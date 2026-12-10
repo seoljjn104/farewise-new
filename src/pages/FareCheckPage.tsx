@@ -105,8 +105,6 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
   const suggestions = useMemo(() => (origin && dest ? suggestRoutes(routes, origin.label, dest.label, 3) : []), [origin, dest, routes]);
   const [distanceKm, setDistanceKm] = useState(0);
   const [vehicleType, setVehicleType] = useState<VehicleType>("traditional_jeepney");
-  const [rideOnStop, setRideOnStop] = useState("");
-  const [dropOffStop, setDropOffStop] = useState("");
   const [passengerType, setPassengerType] = useState<PassengerType>("regular");
   const [breakdown, setBreakdown] = useState<FareBreakdown | null>(null);
   const [status, setStatus] = useState("");
@@ -298,7 +296,7 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
   function clearAll() {
     setOrigin(null); setDest(null); setOriginQuery(""); setDestQuery(""); setOriginSug([]); setDestSug([]);
     setRouteLine([]); setRouteDistanceKm(null); setBreakdown(null); setDistanceKm(0); setVehicleType("traditional_jeepney");
-    setError(""); setStatus(""); setActivePick("origin"); setSelectedRoute(null); setRideOnStop(""); setDropOffStop("");
+    setError(""); setStatus(""); setActivePick("origin"); setSelectedRoute(null);
   }
 
   // live fare calculation
@@ -346,40 +344,10 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
     else { setDest(place); setDestQuery(place.label); setDestSug([]); if (origin) void computeRoute(origin, place); }
   }
 
-  async function resolveStopPlace(stop: string): Promise<Place | null> {
-    try {
-      const results = await searchPlaces(stop + ", Cebu");
-      return results[0] ?? { label: stop, lat: 10.3157, lng: 123.8854 };
-    } catch {
-      return { label: stop, lat: 10.3157, lng: 123.8854 };
-    }
-  }
-
-  async function autoFillFromStops(rideOn: string, dropOff: string) {
-    if (!rideOn || !dropOff) return;
-    setStatus("Setting route stops on the map...");
-    const [a, b] = await Promise.all([resolveStopPlace(rideOn), resolveStopPlace(dropOff)]);
-    if (a) { setOrigin(a); setOriginQuery(a.label); }
-    if (b) { setDest(b); setDestQuery(b.label); setActivePick("dest"); }
-    if (a && b) await computeRoute(a, b);
-    setStatus("");
-  }
-
   function handleRouteSelect(route: TransitRoute | null) {
     setSelectedRoute(route);
-    setRideOnStop("");
-    setDropOffStop("");
     if (route) void loadRouteAlerts(route.id).then(setRouteAlerts);
     else setRouteAlerts([]);
-  }
-
-  function handleRideOnSelect(stop: string) {
-    setRideOnStop(stop);
-    if (selectedRoute && stop && dropOffStop) void autoFillFromStops(stop, dropOffStop);
-  }
-  function handleDropOffSelect(stop: string) {
-    setDropOffStop(stop);
-    if (selectedRoute && rideOnStop && stop) void autoFillFromStops(rideOnStop, stop);
   }
 
   const activeRoutePath = routePathDir === "inbound" ? routePathInbound : routePathOutbound;
@@ -443,6 +411,30 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
             )}
           >
             <div className="controls-stack">
+              <div className="desktop-step-label desktop-label-fare" aria-hidden="true">Fare &amp; logging</div>
+              <div className="planner-block desktop-block-fare">
+                <FareSummaryCard
+                  breakdown={breakdown}
+                  tariffs={tariffs}
+                  totalDistance={totalDistance}
+                  passengerType={passengerType === "regular" ? "Regular" : passengerType.toUpperCase() + " (20% off)"}
+                  amountPaid={amountPaid}
+                  onAmountPaid={setAmountPaid}
+                  onLogTrip={handleLogTrip}
+                  canLog={!!breakdown}
+                  selectedRoute={selectedRoute}
+                  isUpdating={loadingRoute}
+                  distanceMode={distanceMode}
+                  budget={budget}
+                  spent={spent}
+                  budgetThreshold={budgetThreshold}
+                />
+              </div>
+
+              <div className="inline-note-slot" aria-live="polite">
+                {status ? <div className="inline-note" role="status">{status}</div> : error ? <div className="inline-note error" role="alert">{error}</div> : <div className="inline-note placeholder" aria-hidden="true">&nbsp;</div>}
+              </div>
+
               <div className="desktop-step-label desktop-label-setup" aria-hidden="true">Route setup</div>
               <div className="desktop-block-setup"><RoutePlanner
                 origin={origin} dest={dest}
@@ -509,11 +501,7 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
                 <RouteSelector
                   routes={routes}
                   selected={selectedRoute}
-                  rideOnStop={rideOnStop}
-                  dropOffStop={dropOffStop}
                   onSelect={handleRouteSelect}
-                  onRideOnChange={handleRideOnSelect}
-                  onDropOffChange={handleDropOffSelect}
                 />
               </div>
 
@@ -556,34 +544,29 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
                 </div>
               </div>
 
-              <div className="inline-note-slot" aria-live="polite">
-                {status ? <div className="inline-note" role="status">{status}</div> : error ? <div className="inline-note error" role="alert">{error}</div> : <div className="inline-note placeholder" aria-hidden="true">&nbsp;</div>}
-              </div>
 
-              <div className="desktop-step-label desktop-label-fare" aria-hidden="true">Fare &amp; logging</div>
-              <div className="planner-block desktop-block-fare">
-                <FareSummaryCard
-                  breakdown={breakdown}
-                  tariffs={tariffs}
-                  totalDistance={totalDistance}
-                  passengerType={passengerType === "regular" ? "Regular" : passengerType.toUpperCase() + " (20% off)"}
-                  amountPaid={amountPaid}
-                  onAmountPaid={setAmountPaid}
-                  onLogTrip={handleLogTrip}
-                  canLog={!!breakdown}
-                  selectedRoute={selectedRoute}
-                  isUpdating={loadingRoute}
-                  distanceMode={distanceMode}
-                  budget={budget}
-                  spent={spent}
-                  budgetThreshold={budgetThreshold}
-                />
-              </div>
+
+
             </div>
           </BottomSheet>
         </div>
 
         <div className="workspace-map">
+          {selectedRoute && hasBothRoutePaths && (
+            <div className="map-route-dir-bar" role="group" aria-label="Route direction">
+              <span className="map-route-dir-label">Direction</span>
+              <div className="route-dir-toggle">
+                <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "outbound" ? " active" : "")} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "outbound"}>
+                  <span className="route-dir-dot outbound" aria-hidden="true" />
+                  Outbound
+                </button>
+                <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "inbound" ? " active" : "")} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "inbound"}>
+                  <span className="route-dir-dot inbound" aria-hidden="true" />
+                  Inbound
+                </button>
+              </div>
+            </div>
+          )}
           <ErrorBoundary fallback={<div className="map-panel" style={{ minHeight: "380px", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--muted)" }}>Map temporarily unavailable.</div>}>
             <CommuteMap
               origin={origin} dest={dest} routeLine={routeLine} activePick={activePick}
@@ -604,18 +587,6 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
               ]}
             />
           </ErrorBoundary>
-          {selectedRoute && hasBothRoutePaths && (
-            <div className="map-route-dir-overlay" role="group" aria-label="Route direction">
-              <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "outbound" ? " active" : "")} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "outbound"}>
-                <span className="route-dir-dot outbound" aria-hidden="true" />
-                Outbound
-              </button>
-              <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "inbound" ? " active" : "")} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "inbound"}>
-                <span className="route-dir-dot inbound" aria-hidden="true" />
-                Inbound
-              </button>
-            </div>
-          )}
         </div>
       </div>
 

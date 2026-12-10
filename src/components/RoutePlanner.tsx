@@ -25,11 +25,7 @@ export function RoutePlanner(props: {
       <div className="block-head">
         <div>
           <div className="block-title">Route</div>
-          <div className="block-sub">Search Metro Cebu streets or pick on the map.</div>
-        </div>
-        <div className="pick-toggle" role="group" aria-label="Set map pin">
-          <button type="button" className={"pick-toggle-btn " + (props.activePick === "origin" ? "active" : "")} onClick={props.onFocusOrigin} aria-pressed={props.activePick === "origin"}><span className="pick-toggle-label">Ride on (A)</span></button>
-          <button type="button" className={"pick-toggle-btn " + (props.activePick === "dest" ? "active" : "")} onClick={props.onFocusDest} aria-pressed={props.activePick === "dest"}><span className="pick-toggle-label">Drop off (B)</span></button>
+          <div className="block-sub">Search a place or click the map to set {props.activePick === "origin" ? "your origin" : "your destination"}.</div>
         </div>
       </div>
 
@@ -43,6 +39,7 @@ export function RoutePlanner(props: {
           onChange={props.onOriginQuery}
           onFocus={props.onFocusOrigin}
           onPick={props.onPickOrigin}
+          hint="Click to set on map"
         />
         <div className="route-connector" aria-hidden="true"><span /></div>
         <PlaceInput
@@ -54,6 +51,7 @@ export function RoutePlanner(props: {
           onChange={props.onDestQuery}
           onFocus={props.onFocusDest}
           onPick={props.onPickDest}
+          hint="Click to set on map"
         />
       </div>
 
@@ -81,14 +79,15 @@ function PlaceInput(props: {
   badge: string; color: "teal" | "orange"; label: string; value: string; placeholder: string;
   active: boolean; selected: string | null; suggestions: Place[];
   onChange: (v: string) => void; onFocus: () => void; onPick: (p: Place) => void;
+  hint?: string;
 }) {
   return (
-    <div className={"place-input " + (props.active ? "active" : "")}>
+    <div className={"place-input " + (props.active ? "active" : "")} onClick={props.onFocus}>
       <div className={"place-badge " + props.color} aria-hidden="true">{props.badge}</div>
       <div className="place-input-main">
         <div className="place-input-top">
           <label className="place-label">{props.label}</label>
-          {props.selected && <span className="place-selected" title={props.selected}>Selected</span>}
+          {props.active ? <span className="place-selected" style={{ color: "var(--teal)" }}>Setting on map</span> : props.selected ? <span className="place-selected" title={props.selected}>Selected</span> : null}
         </div>
         <div className="search-wrap">
           <input value={props.value} onChange={(e) => props.onChange(e.target.value)} onFocus={props.onFocus} placeholder={props.placeholder} aria-label={props.label} autoComplete="off" />

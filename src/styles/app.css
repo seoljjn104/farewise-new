@@ -3412,3 +3412,7 @@ button.auth-backdrop {
   .map-route-dir-overlay { top: 10px; left: 10px; right: 10px; display: grid; grid-template-columns: 1fr 1fr; border-radius: 14px; }
   .map-route-dir-overlay .route-dir-toggle-btn { width: 100%; justify-content: center; }
 }
+.map-route-dir-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background: var(--surface); }
+.map-route-dir-label { font-size:12px; font-weight:700; color: var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+@media (max-width: 640px) { .map-route-dir-bar { flex-direction:column; align-items:flex-start; } .map-route-dir-bar .route-dir-toggle { width:100%; } }
+[data-theme="dark"] .map-route-dir-bar { background:#182322; border-color:#2a3f3d; }
