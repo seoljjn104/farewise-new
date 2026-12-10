@@ -3498,3 +3498,6 @@ img, svg { max-width: 100%; }
   .map-ctrl-label { display: none; }
   .map-dir-controls { gap: 6px; margin-top: 2px; padding-top: 6px; }
 }
+@media (max-width: 768px) {
+  .map-mode-pill { left: auto; right: 12px; bottom: 12px; max-width: calc(100% - 80px); font-size: 11px; padding: 7px 10px; }
+}
