@@ -3353,3 +3353,7 @@ button.auth-backdrop {
 }
 /* Fare check route path status */
 .route-path-status-card .muted { color: var(--muted); }
+.route-path-card-head { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+.route-path-swatch { width:10px; height:10px; border-radius:999px; display:inline-block; margin-right:8px; vertical-align:middle; box-shadow:0 0 0 4px rgba(15,118,110,0.08); }
+.route-path-card .map-pick-chooser-place { display:flex; align-items:center; gap:4px; flex-wrap:wrap; }
+@media (max-width: 640px) { .route-path-card-head { flex-direction:column; align-items:flex-start; } }

@@ -508,20 +508,28 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
             />
           </ErrorBoundary>
           {selectedRoute && (
-            <div className="map-pick-chooser" role="status" aria-label="Jeepney route path">
-              <div className="map-pick-chooser-title">Jeepney route on map</div>
-              <div className="map-pick-chooser-place">
-                <strong>{selectedRoute.code}</strong> — {selectedRoute.name}
-                {hasRoutePath ? <span className="muted"> · Showing {routePathDir} path</span> : <span className="muted"> · No saved route line yet</span>}
+            <div className="map-pick-chooser route-path-card" role="status" aria-label="Jeepney route path">
+              <div className="route-path-card-head">
+                <div>
+                  <div className="map-pick-chooser-title">Jeepney route on map</div>
+                  <div className="map-pick-chooser-place">
+                    <span className="route-path-swatch" style={{ background: routePathDir === "inbound" ? "#2563eb" : "#0f766e" }} aria-hidden="true" />
+                    <strong>{selectedRoute.code}</strong> <span className="muted">— {selectedRoute.name}</span>
+                  </div>
+                </div>
+                <div className="route-path-card-meta muted" style={{ fontSize: 12 }}>
+                  {hasRoutePath ? `Showing ${routePathDir} path` : "No saved route line yet"}
+                </div>
               </div>
-              {hasBothRoutePaths && (
+              {hasBothRoutePaths ? (
                 <div className="map-pick-chooser-actions">
                   <button type="button" className={routePathDir === "outbound" ? "primary-btn" : "ghost-btn"} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }}>Outbound</button>
                   <button type="button" className={routePathDir === "inbound" ? "primary-btn" : "ghost-btn"} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }}>Inbound</button>
                 </div>
-              )}
-              {!hasBothRoutePaths && hasRoutePath && (
+              ) : hasRoutePath ? (
                 <div className="muted" style={{ fontSize: 12 }}>{routePathOutbound.length >= 2 ? "Outbound path shown." : "Inbound path shown."}{selectedRoute.oneWay ? " (One-way route)" : ""}</div>
+              ) : (
+                <div className="muted" style={{ fontSize: 12 }}>An admin can draw this route in Admin → Route Editor.</div>
               )}
             </div>
           )}
