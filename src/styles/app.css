@@ -3334,3 +3334,10 @@ button.auth-backdrop {
 .route-dirty-pill { display:inline-flex; align-items:center; padding:6px 10px; border-radius:999px; background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; font-size:11px; font-weight:700; }
 .route-map-toolbar-secondary { background:transparent; border-style:dashed; }
 [data-theme="dark"] .route-dirty-pill { background:rgba(180,83,9,.16); color:#f2c18f; border-color:rgba(180,83,9,.35); }
+/* Map pick chooser */
+.map-pick-chooser { margin-top:10px; border:1px solid #dbe7e5; border-radius:14px; padding:12px 14px; background:linear-gradient(180deg,#fcfefd 0%, #f7fbfa 100%); box-shadow: 0 8px 24px rgba(15,23,42,.06); display:grid; gap:8px; }
+.map-pick-chooser-title { font-size:12px; font-weight:700; color: var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+.map-pick-chooser-place { font-size:14px; color: var(--ink); line-height:1.5; }
+.map-pick-chooser-actions { display:flex; gap:8px; flex-wrap:wrap; }
+@media (max-width: 700px) { .map-pick-chooser-actions .primary-btn, .map-pick-chooser-actions .ghost-btn { flex:1; justify-content:center; } }
+[data-theme="dark"] .map-pick-chooser { background:linear-gradient(180deg,#162221 0%, #13201f 100%); border-color:#2a3f3d; box-shadow:none; }

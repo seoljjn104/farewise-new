@@ -28,8 +28,8 @@ export function RoutePlanner(props: {
           <div className="block-sub">Search Metro Cebu streets or pick on the map.</div>
         </div>
         <div className="pick-toggle" role="group" aria-label="Set map pin">
-          <button type="button" className={"pick-toggle-btn " + (props.activePick === "origin" ? "active" : "")} onClick={props.onFocusOrigin} aria-pressed={props.activePick === "origin"}><span className="pick-toggle-label">Set A</span></button>
-          <button type="button" className={"pick-toggle-btn " + (props.activePick === "dest" ? "active" : "")} onClick={props.onFocusDest} aria-pressed={props.activePick === "dest"}><span className="pick-toggle-label">Set B</span></button>
+          <button type="button" className={"pick-toggle-btn " + (props.activePick === "origin" ? "active" : "")} onClick={props.onFocusOrigin} aria-pressed={props.activePick === "origin"}><span className="pick-toggle-label">Ride on (A)</span></button>
+          <button type="button" className={"pick-toggle-btn " + (props.activePick === "dest" ? "active" : "")} onClick={props.onFocusDest} aria-pressed={props.activePick === "dest"}><span className="pick-toggle-label">Drop off (B)</span></button>
         </div>
       </div>
 
