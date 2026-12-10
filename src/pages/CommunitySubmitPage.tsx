@@ -3,6 +3,7 @@ import type { User } from "../lib/types";
 import { ALL_ROUTES, type TransitRoute } from "../lib/routes";
 import { loadRoutes } from "../lib/routesRepo";
 import { createCommunityReport } from "../lib/communityRepo";
+import { reverseGeocode } from "../lib/geo";
 import { REPORT_TYPE_LABELS, type ReportType } from "../lib/community";
 import { snapPathToRoads } from "../lib/mapMatching";
 import { CommuteMap } from "../components/CommuteMap";
@@ -29,6 +30,7 @@ export function CommunitySubmitPage(props: { user: User | null; onSignIn: () => 
   const [routeId, setRouteId] = useState("");
   const [direction, setDirection] = useState<"outbound"|"inbound"|"unknown">("unknown");
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [autoLabel, setAutoLabel] = useState("");
   const [drawPoints, setDrawPoints] = useState<{ lat: number; lng: number }[]>([]);
   const [mapMode, setMapMode] = useState<MapMode>("pin");
 
@@ -47,16 +49,29 @@ export function CommunitySubmitPage(props: { user: User | null; onSignIn: () => 
 
   useEffect(() => { if (!isRouteReport) setMapMode("pin"); }, [isRouteReport]);
 
+  async function applyPin(p: { lat: number; lng: number }) {
+    setPin(p);
+    try {
+      const label = await reverseGeocode(p);
+      setAutoLabel((prevAuto) => {
+        setLocationLabel((cur) => (!cur.trim() || cur === prevAuto) ? label : cur);
+        return label;
+      });
+    } catch {
+      // keep coords/manual label
+    }
+  }
+
   function handleMapPick(p: { lat: number; lng: number }) {
     setError(null);
-    if (!pin) { setPin(p); return; }
+    if (!pin) { void applyPin(p); return; }
     if (activeMode === "line") setDrawPoints(prev => [...prev, p]);
-    else setPin(p);
+    else { void applyPin(p); }
   }
 
   function undoLinePoint() { setDrawPoints(prev => prev.slice(0, -1)); }
   function clearLine() { setDrawPoints([]); }
-  function clearPin() { setPin(null); }
+  function clearPin() { setPin(null); setAutoLabel(""); }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -74,7 +89,7 @@ export function CommunitySubmitPage(props: { user: User | null; onSignIn: () => 
         suggestedDrawPoints: isRouteReport ? drawPoints : null,
         suggestedSnappedGeometry: snapped ? { type: "LineString", coordinates: snapped.snapped.map(p => [p.lng, p.lat]) } : null,
       });
-      setDescription(""); setLocationLabel(""); setDrawPoints([]); setPin(null); setMapMode("pin");
+      setDescription(""); setLocationLabel(""); setAutoLabel(""); setDrawPoints([]); setPin(null); setMapMode("pin");
       setNotice("Report submitted. It is now visible as Unverified (anonymous).");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to submit report.");
@@ -216,7 +231,7 @@ export function CommunitySubmitPage(props: { user: User | null; onSignIn: () => 
                       : "Click the map to place the report pin. Drag the pin to adjust."}
                   </div>
                 </div>
-                <button type="button" className="ghost-btn community-inline-btn" onClick={() => { navigator.geolocation?.getCurrentPosition(pos=>setPin({lat:pos.coords.latitude,lng:pos.coords.longitude})); }}>Use my location</button>
+                <button type="button" className="ghost-btn community-inline-btn" onClick={() => { navigator.geolocation?.getCurrentPosition(pos=>void applyPin({lat:pos.coords.latitude,lng:pos.coords.longitude})); }}>Use my location</button>
               </div>
               <div className="community-mode-row" role="group" aria-label="Map mode">
                 <button type="button" className={"community-mode-btn" + (activeMode === "pin" ? " active" : "")} onClick={() => setMapMode("pin")}>
@@ -252,7 +267,7 @@ export function CommunitySubmitPage(props: { user: User | null; onSignIn: () => 
                 </div>
               </div>
               <div className="community-submit-row">
-                <button type="button" className="ghost-btn" onClick={() => { setDescription(""); setLocationLabel(""); setRouteId(""); setDirection("unknown"); setPin(null); setDrawPoints([]); setMapMode("pin"); setError(null); setNotice(null); }}>Reset form</button>
+                <button type="button" className="ghost-btn" onClick={() => { setDescription(""); setLocationLabel(""); setAutoLabel(""); setRouteId(""); setDirection("unknown"); setPin(null); setDrawPoints([]); setMapMode("pin"); setError(null); setNotice(null); }}>Reset form</button>
                 <button type="submit" className="primary-btn" disabled={saving || (!!props.user && missing.length > 0)}>{saving ? "Submitting..." : (props.user ? "Submit report" : "Sign in to submit")}</button>
               </div>
             </div>
@@ -279,7 +294,7 @@ export function CommunitySubmitPage(props: { user: User | null; onSignIn: () => 
               showABControls={false}
               onMapClick={handleMapPick}
               onPick={handleMapPick}
-              onDragOrigin={(p)=>setPin(p)}
+              onDragOrigin={(p)=>{ void applyPin(p); }}
               onDragDest={(p)=>{ if(drawPoints.length){ const n=[...drawPoints]; n[n.length-1]=p; setDrawPoints(n);} }}
               onUseMyLocation={()=>{ navigator.geolocation?.getCurrentPosition(pos=>setPin({lat:pos.coords.latitude,lng:pos.coords.longitude})); }}
               onSwap={()=>{}} onClear={()=>{ setPin(null); setDrawPoints([]); setMapMode("pin"); }}
