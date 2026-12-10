@@ -576,8 +576,9 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
                 ...routeEndpointPins,
                 ...routeAlerts.filter(r=>Number.isFinite(r.lat)&&Number.isFinite(r.lng)).slice(0,8).map(r=>({lat:r.lat,lng:r.lng,color:r.type==="flood"?"#1d4ed8":r.type==="congestion"?"#b45309":"#7c3aed",label:"!",title:REPORT_TYPE_LABELS[r.type]})),
               ]}
-              bottomControls={selectedRoute && hasBothRoutePaths ? (
-                <div className="map-dir-controls" role="group" aria-label="Route direction">
+              bottomControls={(selectedRoute && hasBothRoutePaths) || focusedReport ? (
+                <div className="map-dir-controls" role="group" aria-label="Map overlays">
+                  {selectedRoute && hasBothRoutePaths && (<>
                   <button type="button" className={"map-ctrl map-dir-btn" + (routePathDir === "outbound" ? " active" : "")} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "outbound"}>
                     <span className="route-dir-dot outbound" aria-hidden="true" />
                     <span className="map-ctrl-label">Outbound</span>
@@ -586,25 +587,19 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
                     <span className="route-dir-dot inbound" aria-hidden="true" />
                     <span className="map-ctrl-label">Inbound</span>
                   </button>
+                  </>)}
+                  {focusedReport && (
+                    <button type="button" className="map-ctrl" onClick={onClearFocusedReport} aria-label="Dismiss community alert" title="Dismiss community alert">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                      <span className="map-ctrl-label">Dismiss alert</span>
+                    </button>
+                  )}
                 </div>
               ) : null}
             />
           </ErrorBoundary>
-          {focusedReport && (
-            <div className="map-pick-chooser" role="status" aria-label="Focused community report">
-              <div className="map-pick-chooser-title">Community alert</div>
-              <div className="map-pick-chooser-place"><strong>{REPORT_TYPE_LABELS[focusedReport.type]}</strong> · {focusedReport.locationLabel || focusedReport.area || "Metro Cebu"}</div>
-              <div className="muted" style={{fontSize:12, lineHeight:1.6}}>{focusedReport.description}</div>
-              <div className="muted" style={{fontSize:12}}>{timeAgo(focusedReport.createdAt)} · {focusedReport.status}</div>
-              <div className="map-pick-chooser-actions">
-                <button type="button" className="ghost-btn" onClick={onClearFocusedReport}>Dismiss</button>
-                <button type="button" className="ghost-btn" onClick={() => onOpenCommunity?.()}>Open Community</button>
-              </div>
-            </div>
-          )}
         </div>
       </div>
-
     </div>
   );
 }
