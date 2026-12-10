@@ -27,13 +27,26 @@ export function CommunityPage(props: { isSignedIn: boolean; onSubmitReport: () =
     [reports, filter]
   );
 
+  const counts = {
+    total: reports.length,
+    flood: reports.filter(r => r.type === "flood").length,
+    congestion: reports.filter(r => r.type === "congestion").length,
+    route: reports.filter(r => r.type === "route_suggestion" || r.type === "route_correction").length,
+  };
+
   return (
     <div className="page-shell community-page">
       <div className="page-hero community-page-hero">
-        <div>
+        <div className="community-hero-copy">
           <p className="eyebrow">Community</p>
           <h1>Community reports</h1>
-          <p className="hero-sub">See floods, traffic congestion, and route issues reported by commuters across Metro Cebu.</p>
+          <p className="hero-sub">Floods, traffic, and route issues reported by Metro Cebu commuters. Reports are anonymous and time-sensitive where applicable.</p>
+          <div className="community-hero-meta" aria-label="Report summary">
+            <span className="community-hero-pill"><strong>{counts.total}</strong> active</span>
+            <span className="community-hero-pill"><strong>{counts.flood}</strong> flood</span>
+            <span className="community-hero-pill"><strong>{counts.congestion}</strong> traffic</span>
+            <span className="community-hero-pill"><strong>{counts.route}</strong> route</span>
+          </div>
         </div>
         <div className="community-hero-actions">
           <button type="button" className="primary-btn" onClick={props.onSubmitReport}>{props.isSignedIn ? "Submit a report" : "Sign in to submit a report"}</button>
