@@ -3464,3 +3464,6 @@ textarea.search-input { min-height: 96px; resize: vertical; line-height: 1.6; }
 .map-dir-controls { display:flex; flex-direction:column; gap:6px; margin-top:4px; padding-top:6px; border-top:1px solid rgba(26,35,33,0.1); }
 .map-dir-btn.active { border-color:#8eb8b3; background: var(--teal-light); color: var(--teal-dark); }
 [data-theme="dark"] .map-dir-btn.active { background:#16302d; border-color:#35615d; color:#9fdad3; }
+/* Page shell spacing */
+.page-shell { padding: 24px 32px 40px; max-width: 1440px; margin: 0 auto; width: 100%; }
+@media (max-width: 768px) { .page-shell { padding: 18px 16px 28px; } }
