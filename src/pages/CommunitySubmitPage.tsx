@@ -119,6 +119,16 @@ export function CommunitySubmitPage(props: { user: User | null; onSignIn: () => 
           </div>
           {error && <div className="inline-note error" role="alert" style={{marginBottom:12}}>{error}</div>}
           {notice && <div className="inline-note" role="status" style={{marginBottom:12, display:"flex", justifyContent:"space-between", gap:10, alignItems:"center", flexWrap:"wrap"}}><span>{notice}</span><button type="button" className="ghost-btn" onClick={props.onBack}>View reports</button></div>}
+          {!props.user ? (
+            <div className="community-signin-gate community-empty">
+              <div className="community-empty-title">Sign in to submit a report</div>
+              <p className="community-empty-text">Sign in before submitting so we can reduce spam. Your report will still appear anonymously.</p>
+              <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+                <button type="button" className="primary-btn" onClick={props.onSignIn}>Sign in</button>
+                <button type="button" className="ghost-btn" onClick={props.onBack}>Back to reports</button>
+              </div>
+            </div>
+          ) : (
           <form onSubmit={submit} className="route-form community-form">
             <div className="community-submit-steps" aria-label="Report steps">
               <div className={"community-step " + (type ? "done" : "")}><span className="community-step-num">1</span><span>Choose type</span></div>
@@ -272,6 +282,7 @@ export function CommunitySubmitPage(props: { user: User | null; onSignIn: () => 
               </div>
             </div>
           </form>
+          )}
 
           <div className="community-map-wrap">
             <CommuteMap

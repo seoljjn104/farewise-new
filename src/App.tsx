@@ -581,7 +581,12 @@ export default function App() {
 
             {activePage === "community" && (
               <CommunityPage
-                onSubmitReport={() => navigateTo("community-submit")}
+                isSignedIn={!!user}
+                onSubmitReport={() => {
+                  if (!user) { resetAuthFields(); setAuthMode("login"); setShowAuth(true); return; }
+                  navigateTo("community-submit");
+                }}
+                onSignIn={() => { resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
               />
             )}
 

@@ -9,7 +9,7 @@ const REPORT_ICONS: Record<ReportType, string> = {
   route_correction: "R",
 };
 
-export function CommunityPage(props: { onSubmitReport: () => void }) {
+export function CommunityPage(props: { isSignedIn: boolean; onSubmitReport: () => void; onSignIn: () => void }) {
   const [reports, setReports] = useState<CommunityReport[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<"all" | ReportType>("all");
@@ -36,7 +36,7 @@ export function CommunityPage(props: { onSubmitReport: () => void }) {
           <p className="hero-sub">See floods, traffic congestion, and route issues reported by commuters across Metro Cebu.</p>
         </div>
         <div className="community-hero-actions">
-          <button type="button" className="primary-btn" onClick={props.onSubmitReport}>Submit a report</button>
+          <button type="button" className="primary-btn" onClick={props.onSubmitReport}>{props.isSignedIn ? "Submit a report" : "Sign in to submit a report"}</button>
         </div>
       </div>
 
@@ -61,7 +61,7 @@ export function CommunityPage(props: { onSubmitReport: () => void }) {
           <div className="community-empty">
             <div className="community-empty-title">No active reports yet</div>
             <p className="community-empty-text">When commuters report floods, traffic, or route issues, they will appear here.</p>
-            <button type="button" className="primary-btn" onClick={props.onSubmitReport}>Submit a report</button>
+            <button type="button" className="primary-btn" onClick={props.onSubmitReport}>{props.isSignedIn ? "Submit a report" : "Sign in to submit a report"}</button>
           </div>
         ) : (
           <div className="community-report-list">
@@ -87,7 +87,7 @@ export function CommunityPage(props: { onSubmitReport: () => void }) {
                   <p className="community-report-body">{r.description}</p>
                   <div className="community-report-footer">
                     <span>{anonymousLabel()}</span>
-                    {r.expiresAt ? <><span className="meta-dot" aria-hidden="true">•</span><span>expires {new Date(r.expiresAt).toLocaleString()}</span></> : null}
+                    {r.expiresAt ? <><span className="meta-dot" aria-hidden="true">·</span><span>Expires {new Date(r.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></> : null}
                   </div>
                 </article>
               );

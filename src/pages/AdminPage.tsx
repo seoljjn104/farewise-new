@@ -276,8 +276,8 @@ export function AdminPage(props: { authUserId: string | null }) {
       <div className="page-hero"><div><p className="eyebrow">Admin</p><h1>Admin dashboard</h1><p className="hero-sub">Manage fare settings, draw jeepney routes (inbound/outbound), and moderate community reports.</p></div></div>
       {error && <div className="inline-note error" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
       {status && <div className="inline-note" role="status" style={{ marginBottom: 12 }}>{status}</div>}
-      <div style={{display:"flex", gap:8, marginBottom:16, flexWrap:"wrap"}}>
-        {(["routes","community","fares","audit"] as const).map(t => <button key={t} type="button" className={tab===t?"primary-btn":"ghost-btn"} onClick={()=>setTab(t)}>{t[0].toUpperCase()+t.slice(1)}</button>)}
+      <div className="admin-tabs" role="tablist" aria-label="Admin sections">
+        {(["routes","community","fares","audit"] as const).map(t => <button key={t} type="button" role="tab" aria-selected={tab===t} className={"admin-tab" + (tab===t?" active":"")} onClick={()=>setTab(t)}>{t[0].toUpperCase()+t.slice(1)}</button>)}
       </div>
 
       {tab === "routes" && (
