@@ -102,7 +102,7 @@ export function TopBar(props: {
   return (
     <header className="navbar">
       <div className="navbar-left">
-        <button className="nav-icon-btn" aria-label="Open menu" onClick={props.onMenu}>
+        <button className="nav-icon-btn menu-btn" aria-label="Open menu" onClick={props.onMenu}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
 
@@ -137,7 +137,7 @@ export function TopBar(props: {
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 4.5l-7.4 12.8A2 2 0 0 0 4.6 20h14.8a2 2 0 0 0 1.7-2.7l-7.4-12.8a2 2 0 0 0-3.4 0Z"/></svg>
             </button>
             {alertsOpen && (
-              <div role="menu" aria-label="Community alerts" style={{ ...panelStyle, width: "min(320px, calc(100vw - 24px))", right: 0 }}>
+              <div role="menu" aria-label="Community alerts" className="alerts-dropdown" style={{ ...panelStyle, width: "min(320px, calc(100vw - 24px))", right: 0 }}>
                 <p style={headingStyle}>Community alerts</p>
                 {alerts.length === 0 ? <div className="muted" style={{fontSize:12, padding:"8px 0"}}>No active reports.</div> : (
                   <div style={{display:"grid", gap:8}}>
