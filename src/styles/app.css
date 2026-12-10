@@ -3501,3 +3501,14 @@ img, svg { max-width: 100%; }
 @media (max-width: 768px) {
   .map-mode-pill { left: auto; right: 12px; bottom: 12px; max-width: calc(100% - 80px); font-size: 11px; padding: 7px 10px; }
 }
+.map-left-controls { position:absolute; top:16px; left:16px; z-index:500; display:flex; flex-direction:column; gap:8px; }
+.map-left-action-stack { display:flex; flex-direction:column; gap:8px; }
+/* keep admin/fare-check mobile controls from colliding */
+@media (max-width: 768px) {
+  .map-left-controls { top:auto; bottom:56px; left:12px; gap:6px; }
+  .map-left-action-stack { gap:6px; }
+  .map-left-controls .map-ctrl { padding:8px 10px; font-size:12px; min-height:36px; }
+  .map-left-controls .map-ctrl-label { display:inline; }
+  .workspace-map .map-float-controls { top: 12px; right: auto; left: 12px; }
+  .route-layout .map-float-controls { top: 12px; right: 12px; left: auto; }
+}

@@ -47,6 +47,7 @@ type Props = {
   clearLabel?: string;
   mapAriaLabel?: string;
   topRightContent?: React.ReactNode;
+  leftControls?: React.ReactNode;
   bottomControls?: React.ReactNode;
   editPoints?: LatLng[];
   selectedPointIndex?: number | null;
@@ -334,6 +335,8 @@ export function CommuteMap(props: Props) {
             Updating route.
           </div>
         )}
+
+        {props.leftControls && <div className="map-left-controls">{props.leftControls}</div>}
 
         <div className="map-float-controls" aria-label="Map actions">
           {(props.showMyLocation !== false) && <button className="map-ctrl" onClick={props.onUseMyLocation} disabled={props.locating} aria-label={showAB ? "Use my location" : "Use my location on map"} title={showAB ? "Use my location" : "Use my location on map"}>

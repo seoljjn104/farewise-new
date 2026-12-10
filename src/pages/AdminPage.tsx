@@ -327,14 +327,9 @@ export function AdminPage(props: { authUserId: string | null }) {
                   <button type="button" className="ghost-btn" onClick={()=>setFitKey(k=>k+1)} disabled={pts.length===0}>Fit</button>
                 </div>
               </div>
-              <div className="route-map-toolbar route-map-toolbar-secondary" aria-label="More route actions">
-                <div className="route-map-toolbar-group">
-                  <button type="button" className="ghost-btn" onClick={copyOutboundToInboundReverse} disabled={outbound.length<2 || !!editing.oneWay}>Copy outbound → inbound (reverse)</button>
-                  <button type="button" className="ghost-btn" onClick={()=>void previewSnap()} disabled={pts.length<2 || savingId==="preview"}>{savingId==="preview"?"Snapping...":"Preview snap"}</button>
-                  <button type="button" className="ghost-btn" onClick={()=>{ setShowSnapPreview(v=>!v); if(!snapPreviewLine.length) void previewSnap(); }} disabled={pts.length<2}>{showSnapPreview?"Hide snap preview":"Show snap preview"}</button>
-                </div>
+              <div className="route-map-toolbar route-map-toolbar-secondary" aria-label="Route status">
                 <div className="muted" style={{fontSize:12}}>
-                  {pts.length} pts{selectedPointIndex!==null ? ` · selected #${selectedPointIndex+1}` : ""} · right-click map to undo · Ctrl+Z / Ctrl+Y
+                  {pts.length} pts{selectedPointIndex!==null ? ` ? selected #${selectedPointIndex+1}` : ""} ? right-click map to undo ? Ctrl+Z / Ctrl+Y
                 </div>
               </div>
               <CommuteMap
@@ -356,6 +351,13 @@ export function AdminPage(props: { authUserId: string | null }) {
                 showABControls={false}
                 showMyLocation={false}
                 clearLabel="Clear direction points"
+                leftControls={(
+                  <div className="map-left-action-stack">
+                    <button type="button" className="map-ctrl" onClick={copyOutboundToInboundReverse} disabled={outbound.length<2 || !!editing.oneWay} title="Copy outbound to inbound (reverse)"><span className="map-ctrl-label">Copy out?in</span></button>
+                    <button type="button" className="map-ctrl" onClick={()=>void previewSnap()} disabled={pts.length<2 || savingId==="preview"}><span className="map-ctrl-label">{savingId==="preview"?"Snapping...":"Preview snap"}</span></button>
+                    <button type="button" className="map-ctrl" onClick={()=>{ setShowSnapPreview(v=>!v); if(!snapPreviewLine.length) void previewSnap(); }} disabled={pts.length<2}><span className="map-ctrl-label">{showSnapPreview?"Hide snap preview":"Show snap preview"}</span></button>
+                  </div>
+                )}
                 onMapClick={(p)=>{ setActivePoints([...pts,p]); setSelectedPointIndex(pts.length); }}
                 onPick={(p)=>{ setActivePoints([...pts,p]); setSelectedPointIndex(pts.length); }}
                 onDragOrigin={(p)=>{ if(pts.length){ const n=[...pts]; n[0]=p; setActivePoints(n);} }}
