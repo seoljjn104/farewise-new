@@ -297,6 +297,12 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
   const activeRoutePath = routePathDir === "inbound" ? routePathInbound : routePathOutbound;
   const hasRoutePath = routePathOutbound.length >= 2 || routePathInbound.length >= 2;
   const hasBothRoutePaths = routePathOutbound.length >= 2 && routePathInbound.length >= 2;
+  const routeEndpointPins = (hasRoutePath && activeRoutePath.length >= 2 && !origin && !dest)
+    ? [
+        { lat: activeRoutePath[0].lat, lng: activeRoutePath[0].lng, color: routePathDir === "inbound" ? "#2563eb" : "#0f766e", label: "A", title: `Route start (${routePathDir})` },
+        { lat: activeRoutePath[activeRoutePath.length - 1].lat, lng: activeRoutePath[activeRoutePath.length - 1].lng, color: "#b45309", label: "B", title: `Route end (${routePathDir})` },
+      ]
+    : [];
 
   return (
     <div className="fare-check">
@@ -504,7 +510,10 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
               extraLine={hasRoutePath ? activeRoutePath : []}
               extraLineColor={routePathDir === "inbound" ? "#2563eb" : "#0f766e"}
               fitKey={routePathFitKey}
-              pins={routeAlerts.filter(r=>Number.isFinite(r.lat)&&Number.isFinite(r.lng)).slice(0,8).map(r=>({lat:r.lat,lng:r.lng,color:r.type==="flood"?"#1d4ed8":r.type==="congestion"?"#b45309":"#7c3aed",label:"!",title:REPORT_TYPE_LABELS[r.type]}))}
+              pins={[
+                ...routeEndpointPins,
+                ...routeAlerts.filter(r=>Number.isFinite(r.lat)&&Number.isFinite(r.lng)).slice(0,8).map(r=>({lat:r.lat,lng:r.lng,color:r.type==="flood"?"#1d4ed8":r.type==="congestion"?"#b45309":"#7c3aed",label:"!",title:REPORT_TYPE_LABELS[r.type]})),
+              ]}
             />
           </ErrorBoundary>
           {selectedRoute && (
@@ -518,13 +527,13 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
                   </div>
                 </div>
                 <div className="route-path-card-meta muted" style={{ fontSize: 12 }}>
-                  {hasRoutePath ? `Showing ${routePathDir} path` : "No saved route line yet"}
+                  {hasRoutePath ? `Showing ${routePathDir} path (A → B)` : "No saved route line yet"}
                 </div>
               </div>
               {hasBothRoutePaths ? (
                 <div className="map-pick-chooser-actions">
-                  <button type="button" className={routePathDir === "outbound" ? "primary-btn" : "ghost-btn"} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }}>Outbound</button>
-                  <button type="button" className={routePathDir === "inbound" ? "primary-btn" : "ghost-btn"} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }}>Inbound</button>
+                  <button type="button" className={routePathDir === "outbound" ? "primary-btn" : "ghost-btn"} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }}>Outbound (A→B)</button>
+                  <button type="button" className={routePathDir === "inbound" ? "primary-btn" : "ghost-btn"} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }}>Inbound (A→B)</button>
                 </div>
               ) : hasRoutePath ? (
                 <div className="muted" style={{ fontSize: 12 }}>{routePathOutbound.length >= 2 ? "Outbound path shown." : "Inbound path shown."}{selectedRoute.oneWay ? " (One-way route)" : ""}</div>
