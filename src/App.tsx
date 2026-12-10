@@ -12,28 +12,35 @@ const TripLogPage = lazy(() => import("./pages/TripLogPage").then((mod) => ({ de
 const FAQPage = lazy(() => import("./pages/FAQPage").then((mod) => ({ default: mod.FAQPage })));
 const AdminPage = lazy(() => import("./pages/AdminPage").then((mod) => ({ default: mod.AdminPage })));
 const CommunityPage = lazy(() => import("./pages/CommunityPage").then((mod) => ({ default: mod.CommunityPage })));
+const CommunitySubmitPage = lazy(() => import("./pages/CommunitySubmitPage").then((mod) => ({ default: mod.CommunitySubmitPage })));
 import { OTPVerify } from "./components/auth/OTPVerify";
 import { ResetPassword } from "./components/auth/ResetPassword";
 import { sendOtp, completeSignup, type OtpPurpose } from "./lib/otp";
 
 const STORAGE_KEY = "farewise_v2";
-const PAGE_FROM_PATH: Record<string, NavId> = { "/": "home", "/home": "home", "/fare-check": "fare-check", "/community": "community", "/budget": "budget-planner", "/trips": "trip-log", "/faq": "faq", "/admin": "admin" };
-const PATH_FROM_PAGE: Record<string, string> = { "home": "/", "fare-check": "/fare-check", "community": "/community", "budget-planner": "/budget", "trip-log": "/trips", "faq": "/faq", "admin": "/admin" };
+const PAGE_FROM_PATH: Record<string, NavId> = { "/": "home", "/home": "home", "/fare-check": "fare-check", "/community": "community", "/community/submit": "community-submit", "/budget": "budget-planner", "/trips": "trip-log", "/faq": "faq", "/admin": "admin" };
+const PATH_FROM_PAGE: Record<string, string> = { "home": "/", "fare-check": "/fare-check", "community": "/community", "community-submit": "/community/submit", "budget-planner": "/budget", "trip-log": "/trips", "faq": "/faq", "admin": "/admin" };
 
 const PAGE_TITLES: Record<NavId, string> = {
   "home": "FareWise Metro Cebu | Jeepney Fare Calculator",
   "fare-check": "Calculate Fare | FareWise Metro Cebu",
+  "community": "Community Reports | FareWise Metro Cebu",
+  "community-submit": "Submit a Report | FareWise Metro Cebu",
   "budget-planner": "Budget Planner | FareWise Metro Cebu",
   "trip-log": "Trip Log | FareWise Metro Cebu",
   "faq": "Fare FAQ & Tariff Reference | FareWise Metro Cebu",
+  "admin": "Admin | FareWise Metro Cebu",
 };
 
 const PAGE_DESCRIPTIONS: Record<NavId, string> = {
   "home": "FareWise helps Metro Cebu commuters estimate jeepney fares using road distance and published LTFRB fare matrix rates.",
   "fare-check": "Estimate official jeepney fares in Metro Cebu using road distance and LTFRB rates. Check fares, apply discounts, and plan your commute budget.",
+  "community": "See commuter reports for floods, traffic congestion, and route issues across Metro Cebu.",
+  "community-submit": "Submit a flood, traffic, or route report to help other Metro Cebu commuters.",
   "budget-planner": "Plan your Metro Cebu commute budget. Set a fare allowance and track spending from logged jeepney trips.",
   "trip-log": "Review logged jeepney trips in Metro Cebu and compare official estimated fares with what you actually paid.",
   "faq": "Answers about Metro Cebu jeepney fares, LTFRB tariff rates, student/senior/PWD discounts, routing, and how FareWise calculates estimates.",
+  "admin": "Admin tools for FareWise routes, fares, and community reports.",
 };
 
 const CANONICAL_BASE = "https://farewise-new.vercel.app";
@@ -305,10 +312,14 @@ export default function App() {
   }
 
   const pageMeta: Record<NavId, { title: string; subtitle: string }> = {
+    "home": { title: "Home", subtitle: "FareWise Metro Cebu." },
     "fare-check": { title: "Fare Check", subtitle: "Pick your route, see the official fare, and log the trip." },
+    "community": { title: "Community", subtitle: "See commuter reports from around Metro Cebu." },
+    "community-submit": { title: "Submit a report", subtitle: "Share a flood, traffic, or route issue." },
     "budget-planner": { title: "Budget Planner", subtitle: "Track your fare spending and see what you have left." },
     "trip-log": { title: "Trip Log", subtitle: "Review official fares versus what you actually paid." },
     "faq": { title: "Fare FAQ", subtitle: "Tariffs, rules, and how FareWise calculates fares." },
+    "admin": { title: "Admin", subtitle: "Manage routes, reports, and fares." },
   };
 
   const spent = useMemo(() => round2(trips.reduce((a, t) => a + t.amountPaid, 0)), [trips]);
@@ -569,7 +580,17 @@ export default function App() {
             )}
 
             {activePage === "community" && (
-              <CommunityPage user={user} onSignIn={() => { resetAuthFields(); setAuthMode("login"); setShowAuth(true); }} />
+              <CommunityPage
+                onSubmitReport={() => navigateTo("community-submit")}
+              />
+            )}
+
+            {activePage === "community-submit" && (
+              <CommunitySubmitPage
+                user={user}
+                onSignIn={() => { resetAuthFields(); setAuthMode("login"); setShowAuth(true); }}
+                onBack={() => navigateTo("community")}
+              />
             )}
 
             {activePage === "faq" && (

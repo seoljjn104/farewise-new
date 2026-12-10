@@ -1,4 +1,4 @@
-type NavId = "home" | "fare-check" | "community" | "budget-planner" | "trip-log" | "faq" | "admin";
+type NavId = "home" | "fare-check" | "community" | "community-submit" | "budget-planner" | "trip-log" | "faq" | "admin";
 
 export function Sidebar(props: {
   active: NavId;

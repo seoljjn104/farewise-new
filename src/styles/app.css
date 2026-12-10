@@ -3286,3 +3286,16 @@ button.auth-backdrop {
 [data-theme="dark"] .community-submit-box { background: linear-gradient(180deg,#162221 0%, #13201f 100%); border-color:#2a3f3d; }
 [data-theme="dark"] .community-submit-title { color:#e8f0ee; }
 [data-theme="dark"] .field-required { color:#f2c18f; }
+/* Community split: feed + submit page */
+.community-page-hero { display:flex; justify-content:space-between; gap:16px; align-items:flex-start; flex-wrap:wrap; }
+.community-hero-actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.community-submit-layout { display:block; max-width: 1120px; }
+.community-empty-title { font-size:16px; font-weight:700; color: var(--ink); margin-bottom: 6px; }
+.community-empty-text { margin: 0 0 14px; color: var(--muted); line-height: 1.7; font-size: 14px; }
+.community-empty .primary-btn { margin-top: 4px; }
+@media (max-width: 700px) {
+  .community-page-hero { flex-direction: column; align-items: stretch; }
+  .community-hero-actions .primary-btn, .community-hero-actions .ghost-btn { width: 100%; justify-content: center; }
+}
+[data-theme="dark"] .community-empty-title { color: #e8f0ee; }
+[data-theme="dark"] .community-empty-text { color: #9bb5b1; }
