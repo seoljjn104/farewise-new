@@ -3525,3 +3525,9 @@ img, svg { max-width: 100%; }
   .map-pick-chooser-place { font-size: 13px; }
   .community-selected-preview { padding: 12px; }
 }
+.admin-community-layout { display:grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap:16px; align-items:start; }
+.admin-report-card { border:1px solid var(--line); border-radius:14px; padding:14px; background:var(--surface); cursor:pointer; transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease); }
+.admin-report-card:hover { border-color:#9fcac5; }
+.admin-report-card.active { border-color:#8eb8b3; box-shadow: 0 0 0 2px rgba(15,118,110,0.08); }
+.admin-report-preview { border:1px solid var(--line); border-radius:14px; padding:14px; background:var(--surface); position: sticky; top: 16px; }
+@media (max-width: 980px) { .admin-community-layout { grid-template-columns: 1fr; } .admin-report-preview { position: static; } }

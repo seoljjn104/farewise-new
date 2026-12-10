@@ -17,6 +17,8 @@ export function AdminPage(props: { authUserId: string | null }) {
   const [routes, setRoutes] = useState<TransitRoute[]>([]);
   const [reports, setReports] = useState<CommunityReport[]>([]);
   const [selectedReportId, setSelectedReportId] = useState<string>("");
+  const [reportStatusFilter, setReportStatusFilter] = useState<"all" | ReportStatus>("all");
+  const [reportTypeFilter, setReportTypeFilter] = useState<"all" | CommunityReport["type"]>("all");
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -188,6 +190,7 @@ export function AdminPage(props: { authUserId: string | null }) {
   }, [selectedPointIndex, outbound, inbound, dir, histOut, histIn, redoOut, redoIn]);
 
   const selectedReport = useMemo(() => reports.find(r=>r.id===selectedReportId) ?? null, [reports, selectedReportId]);
+  const filteredReports = useMemo(() => reports.filter(r => (reportStatusFilter==="all" || r.status===reportStatusFilter) && (reportTypeFilter==="all" || r.type===reportTypeFilter)), [reports, reportStatusFilter, reportTypeFilter]);
   const suggestedLine = useMemo(() => {
     const g:any = selectedReport?.suggestedSnappedGeometry;
     if (Array.isArray(g?.coordinates)) return g.coordinates.map((c:any)=>({lat:c[1], lng:c[0]}));
@@ -378,23 +381,97 @@ export function AdminPage(props: { authUserId: string | null }) {
 
       {tab === "community" && (
         <section className="planner-block">
-          <div className="block-head"><div><div className="block-title">Community moderation</div><div className="block-sub">Review commuter reports. Flood/congestion expire after 24h. Route reports can be applied by editing the route.</div></div><button type="button" className="ghost-btn" onClick={()=>void load()}>{loading?"Loading...":"Refresh"}</button></div>
-          {reports.length===0 ? <div className="inline-note">No reports found.</div> : (
-            <div style={{display:"grid", gap:10}}>
-              {reports.map(r => (
-                <article key={r.id} style={{border:"1px solid var(--line)", borderRadius:14, padding:14, background:"var(--bg)"}}>
-                  <div style={{display:"flex", justifyContent:"space-between", gap:8, flexWrap:"wrap"}}>
-                    <strong>{REPORT_TYPE_LABELS[r.type]}</strong>
-                    <span className="muted" style={{fontSize:12}}>{r.status} • {new Date(r.createdAt).toLocaleString()}</span>
-                  </div>
-                  <div className="muted" style={{fontSize:12, marginTop:4}}>{r.locationLabel || r.area} {r.routeId ? `• route ${r.routeId.slice(0,8)}` : ""} {r.direction && r.direction!=="unknown" ? `• ${r.direction}` : ""}</div>
-                  <p style={{margin:"8px 0 0", lineHeight:1.7}}>{r.description}</p>
-                  <div style={{display:"flex", gap:8, flexWrap:"wrap", marginTop:10}}>
-                    {allowedReportStatuses(r.type).map(s => <button key={s} type="button" className="ghost-btn" disabled={savingId===r.id} onClick={()=>void updateReportStatus(r,s)}>{s}</button>)}
-                    {(r.type === "route_suggestion" || r.type === "route_correction") && r.routeId && <button type="button" className="primary-btn" onClick={()=>{ const route=routes.find(x=>x.id===r.routeId); if(route) { void editRoute(route); setTab("routes"); } }}>Open route editor</button>}
-                  </div>
-                </article>
-              ))}
+          <div className="block-head">
+            <div>
+              <div className="block-title">Community moderation</div>
+              <div className="block-sub">Review commuter reports with exact location context. Flood/traffic expire after 24h.</div>
+            </div>
+            <button type="button" className="ghost-btn" onClick={()=>void load()}>{loading?"Loading...":"Refresh"}</button>
+          </div>
+
+          <div style={{display:"flex", gap:8, flexWrap:"wrap", marginBottom:12}}>
+            <label className="field-label" style={{minWidth:180, flex:"1 1 180px"}}>Status
+              <select className="select" value={reportStatusFilter} onChange={e=>setReportStatusFilter(e.target.value as any)}>
+                <option value="all">All statuses</option>
+                {(["unverified","verified","resolved","dismissed","applied","hidden"] as const).map(sv => <option key={sv} value={sv}>{sv}</option>)}
+              </select>
+            </label>
+            <label className="field-label" style={{minWidth:220, flex:"1 1 220px"}}>Type
+              <select className="select" value={reportTypeFilter} onChange={e=>setReportTypeFilter(e.target.value as any)}>
+                <option value="all">All types</option>
+                {Object.entries(REPORT_TYPE_LABELS).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+            </label>
+          </div>
+
+          {filteredReports.length===0 ? <div className="inline-note">No reports match these filters.</div> : (
+            <div className="admin-community-layout">
+              <div style={{display:"grid", gap:10}}>
+                {filteredReports.map(r => (
+                  <article key={r.id} className={"admin-report-card" + (selectedReportId===r.id ? " active" : "")} onClick={()=>setSelectedReportId(r.id)}>
+                    <div style={{display:"flex", justifyContent:"space-between", gap:8, flexWrap:"wrap", alignItems:"flex-start"}}>
+                      <strong style={{fontSize:14}}>{REPORT_TYPE_LABELS[r.type]}</strong>
+                      <span className={"community-status-badge " + r.status}>{r.status}</span>
+                    </div>
+                    <div className="muted" style={{fontSize:12, marginTop:8, lineHeight:1.75}}>
+                      <div><strong style={{color:"var(--ink-2)"}}>Location:</strong> {r.locationLabel || "No location label"}{r.area ? ` · ${r.area}` : ""}</div>
+                      <div><strong style={{color:"var(--ink-2)"}}>Coordinates:</strong> {Number.isFinite(r.lat) && Number.isFinite(r.lng) ? `${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}` : "No pin"}</div>
+                      {r.direction && r.direction!=="unknown" ? <div><strong style={{color:"var(--ink-2)"}}>Direction:</strong> {r.direction}</div> : null}
+                      <div><strong style={{color:"var(--ink-2)"}}>Reported:</strong> {new Date(r.createdAt).toLocaleString()}</div>
+                      {r.expiresAt ? <div><strong style={{color:"var(--ink-2)"}}>Expires:</strong> {new Date(r.expiresAt).toLocaleString()}</div> : null}
+                    </div>
+                    <p style={{margin:"8px 0 0", lineHeight:1.7, fontSize:14, color:"var(--muted)"}}>{r.description}</p>
+                    <div style={{display:"flex", gap:8, flexWrap:"wrap", marginTop:10}}>
+                      <button type="button" className="ghost-btn" onClick={(e)=>{ e.stopPropagation(); setSelectedReportId(r.id); }}>Preview on map</button>
+                    </div>
+                    <div style={{display:"flex", gap:8, flexWrap:"wrap", marginTop:10}}>
+                      {allowedReportStatuses(r.type).map(sv => <button key={sv} type="button" className="ghost-btn" disabled={savingId===r.id} onClick={(e)=>{ e.stopPropagation(); void updateReportStatus(r,sv); }}>{sv}</button>)}
+                      {(r.type === "route_suggestion" || r.type === "route_correction") && r.routeId && <button type="button" className="primary-btn" onClick={(e)=>{ e.stopPropagation(); const rr=routes.find(x=>x.id===r.routeId); if(rr) { void editRoute(rr); setTab("routes"); } }}>Open route editor</button>}
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              <div className="admin-report-preview">
+                <div className="block-title" style={{marginBottom:8}}>Report location</div>
+                {selectedReport ? (
+                  <>
+                    <div className="muted" style={{fontSize:12, marginBottom:10, lineHeight:1.75}}>
+                      <strong style={{color:"var(--ink-2)"}}>{REPORT_TYPE_LABELS[selectedReport.type]}</strong> · {selectedReport.status}<br/>
+                      {selectedReport.locationLabel || selectedReport.area || "No location label"}<br/>
+                      {Number.isFinite(selectedReport.lat) && Number.isFinite(selectedReport.lng) ? `${selectedReport.lat.toFixed(5)}, ${selectedReport.lng.toFixed(5)}` : "No coordinates"}
+                    </div>
+                    <div style={{minHeight:320}}>
+                      <CommuteMap
+                        origin={Number.isFinite(selectedReport.lat)&&Number.isFinite(selectedReport.lng) ? { label: selectedReport.locationLabel || "Report location", lat: selectedReport.lat, lng: selectedReport.lng } : null}
+                        dest={null}
+                        routeLine={[]}
+                        extraLine={(Array.isArray(selectedReport.suggestedDrawPoints) && selectedReport.suggestedDrawPoints.length>=2) ? (selectedReport.suggestedDrawPoints as any[]).map((pp:any)=>({lat:Number(pp.lat),lng:Number(pp.lng)})).filter((pp:any)=>Number.isFinite(pp.lat)&&Number.isFinite(pp.lng)) : []}
+                        extraLineColor="#c2410c"
+                        pins={Number.isFinite(selectedReport.lat)&&Number.isFinite(selectedReport.lng) ? [{lat:selectedReport.lat,lng:selectedReport.lng,color:selectedReport.type==="flood"?"#1d4ed8":selectedReport.type==="congestion"?"#b45309":"#7c3aed",label:"!",title:selectedReport.locationLabel || "Reported location"}] : []}
+                        activePick="origin"
+                        fitKey={"admin-report-" + selectedReport.id}
+                        mapTitle="Reported location map"
+                        mapHelpText="Pin shows the exact reported location. Orange line shows suggested route path when provided."
+                        activePickLabel="Report preview"
+                        originLabel="Report pin"
+                        destLabel="Destination"
+                        showABControls={false}
+                        showMyLocation={false}
+                        clearLabel="Clear"
+                        onPick={()=>{}}
+                        onDragOrigin={()=>{}}
+                        onDragDest={()=>{}}
+                        onUseMyLocation={()=>{}}
+                        onSwap={()=>{}}
+                        onClear={()=>{}}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className="inline-note">Select a report to preview its exact location on the map.</div>
+                )}
+              </div>
             </div>
           )}
         </section>
