@@ -82,7 +82,7 @@ export function CommunitySubmitPage(props: { user: User | null; onSignIn: () => 
   }
 
   return (
-    <main className="page-shell community-page" id="main-content">
+    <div className="page-shell community-page">
       <div className="page-hero">
         <div>
           <p className="eyebrow">Community</p>
@@ -289,6 +289,6 @@ export function CommunitySubmitPage(props: { user: User | null; onSignIn: () => 
         </section>
 
       </div>
-    </main>
+    </div>
   );
 }

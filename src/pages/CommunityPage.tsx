@@ -28,7 +28,7 @@ export function CommunityPage(props: { onSubmitReport: () => void }) {
   );
 
   return (
-    <main className="page-shell community-page" id="main-content">
+    <div className="page-shell community-page">
       <div className="page-hero community-page-hero">
         <div>
           <p className="eyebrow">Community</p>
@@ -95,6 +95,6 @@ export function CommunityPage(props: { onSubmitReport: () => void }) {
           </div>
         )}
       </section>
-    </main>
+    </div>
   );
 }

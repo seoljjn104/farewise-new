@@ -22,6 +22,7 @@ export async function loadRoutes(): Promise<TransitRoute[]> {
     notes: r.notes ?? "",
     sourceUrl: r.source_url ?? "",
     active: r.is_active ? "active_or_inactive" : "unknown",
+    oneWay: !!r.one_way,
   }));
 }
 
@@ -34,7 +35,7 @@ export async function loadAdminRoutes(): Promise<TransitRoute[]> {
   if (error || !data) return ALL_ROUTES;
   return (data as RouteRow[]).map((r) => ({
     id: r.id, code: r.code, name: r.name, routeKind: r.route_kind, vehicleType: r.vehicle_type, area: r.area,
-    keyStops: [], origin: "", destination: "", notes: r.notes ?? "", sourceUrl: r.source_url ?? "", active: r.is_active ? "active_or_inactive" : "unknown",
+    keyStops: [], origin: "", destination: "", notes: r.notes ?? "", sourceUrl: r.source_url ?? "", active: r.is_active ? "active_or_inactive" : "unknown", oneWay: !!r.one_way,
   }));
 }
 
@@ -70,4 +71,10 @@ export async function loadRoutePaths(routeId: string): Promise<RoutePathRow[]> {
   const { data, error } = await supabase.from("route_paths").select("route_id,direction,draw_points,snapped_geometry,snap_status").eq("route_id", routeId);
   if (error || !data) return [];
   return data as RoutePathRow[];
+}
+
+export async function deleteRoute(routeId: string): Promise<void> {
+  if (!isSupabaseConfigured) throw new Error("Supabase is not configured.");
+  const { error } = await supabase.from("routes").delete().eq("id", routeId);
+  if (error) throw error;
 }

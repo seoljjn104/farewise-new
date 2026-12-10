@@ -41,6 +41,9 @@ type Props = {
   mapHelpText?: string;
   activePickLabel?: string;
   showABControls?: boolean;
+  showMyLocation?: boolean;
+  clearLabel?: string;
+  mapAriaLabel?: string;
 };
 
 export function CommuteMap(props: Props) {
@@ -96,7 +99,7 @@ export function CommuteMap(props: Props) {
       if (zoomIn) { zoomIn.setAttribute("aria-label", "Zoom in"); zoomIn.setAttribute("title", "Zoom in"); }
       if (zoomOut) { zoomOut.setAttribute("aria-label", "Zoom out"); zoomOut.setAttribute("title", "Zoom out"); }
       const canvas = root.querySelector("canvas") as HTMLElement | null;
-      if (canvas) { canvas.setAttribute("aria-label", "Interactive map. Click to set origin or destination."); canvas.setAttribute("role", "img"); }
+      if (canvas) { canvas.setAttribute("aria-label", propsRef.current.mapAriaLabel || "Interactive map. Click to set origin or destination."); canvas.setAttribute("role", "img"); }
     }, 0);
 
     mapRef.current = map;
@@ -258,17 +261,17 @@ export function CommuteMap(props: Props) {
         )}
 
         <div className="map-float-controls" aria-label="Map actions">
-          <button className="map-ctrl" onClick={props.onUseMyLocation} disabled={props.locating} aria-label="Use my location" title="Use my location">
+          {(props.showMyLocation !== false) && <button className="map-ctrl" onClick={props.onUseMyLocation} disabled={props.locating} aria-label={showAB ? "Use my location" : "Use my location on map"} title={showAB ? "Use my location" : "Use my location on map"}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
             <span className="map-ctrl-label">{props.locating ? "Locating..." : "My location"}</span>
-          </button>
+          </button>}
           {showAB && <button className="map-ctrl" onClick={props.onSwap} aria-label="Swap origin and destination" title="Swap origin and destination">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M7 16l-4-4 4-4"/><path d="M3 12h14"/><path d="m17 8 4 4-4 4"/></svg>
             <span className="map-ctrl-label">Swap A/B</span>
           </button>}
-          <button className="map-ctrl subtle" onClick={props.onClear} aria-label={showAB ? "Clear route" : "Clear map"} title={showAB ? "Clear route" : "Clear map"}>
+          <button className="map-ctrl subtle" onClick={props.onClear} aria-label={props.clearLabel || (showAB ? "Clear route" : "Clear map")} title={props.clearLabel || (showAB ? "Clear route" : "Clear map")}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
-            <span className="map-ctrl-label">Clear</span>
+            <span className="map-ctrl-label">{props.clearLabel ? "Clear" : "Clear"}</span>
           </button>
         </div>
       </div>

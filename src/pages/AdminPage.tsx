@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from "react";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { CommuteMap } from "../components/CommuteMap";
-import { loadAdminRoutes, saveRoute, saveRoutePath, loadRoutePaths } from "../lib/routesRepo";
+import { loadAdminRoutes, saveRoute, saveRoutePath, loadRoutePaths, deleteRoute } from "../lib/routesRepo";
 import { snapPathToRoads } from "../lib/mapMatching";
 import type { TransitRoute } from "../lib/routes";
 import { loadAdminReports } from "../lib/communityRepo";
@@ -54,12 +54,22 @@ export function AdminPage(props: { authUserId: string | null }) {
   }
 
   async function editRoute(r: TransitRoute) {
-    setEditing({ ...r, oneWay: false, isActive: r.active !== "unknown" });
+    setError(null); setStatus(null);
+    setEditing({ ...r, oneWay: !!r.oneWay, isActive: r.active !== "unknown" });
     const paths = await loadRoutePaths(r.id);
     const toPts = (geom: any) => Array.isArray(geom?.coordinates) ? geom.coordinates.map((c:any)=>({lat:c[1], lng:c[0]})) : [];
-    setOutbound(toPts(paths.find(p=>p.direction==='outbound')?.snapped_geometry));
-    setInbound(toPts(paths.find(p=>p.direction==='inbound')?.snapped_geometry));
+    const out = toPts(paths.find(p=>p.direction==='outbound')?.snapped_geometry);
+    const inboundPts = toPts(paths.find(p=>p.direction==='inbound')?.snapped_geometry);
+    setOutbound(out);
+    setInbound(inboundPts);
     setDir("outbound");
+    if (out.length === 0 && inboundPts.length === 0) {
+      setStatus(`Route ${r.code} has no saved path yet. Draw outbound${r.oneWay ? "" : " and inbound"} points, then save.`);
+    } else if (!r.oneWay && inboundPts.length === 0) {
+      setStatus(`Route ${r.code} has no inbound path saved yet.`);
+    } else if (out.length === 0) {
+      setStatus(`Route ${r.code} has no outbound path saved yet.`);
+    }
   }
 
   function activePoints() { return dir === "outbound" ? outbound : inbound; }
@@ -72,30 +82,56 @@ export function AdminPage(props: { authUserId: string | null }) {
     return pts.map(p=>({lat:p.lat,lng:p.lng}));
   }, [selectedReport]);
 
+  async function removeRoute() {
+    if (!props.authUserId || !editing.id) return;
+    const label = `${editing.code || "route"}${editing.name ? ` - ${editing.name}` : ""}`;
+    if (!window.confirm(`Delete route "${label}"? This removes the route and its saved paths. This cannot be undone.`)) return;
+    setSavingId("route-delete"); setError(null); setStatus(null);
+    try {
+      await deleteRoute(editing.id);
+      await supabase.from("admin_audit_logs").insert({ actor_user_id: props.authUserId, action: "delete_route", entity: "routes", entity_id: editing.id, details: { code: editing.code, name: editing.name } });
+      setStatus(`Deleted route ${editing.code || label}.`);
+      setEditing({ area: "Cebu City", vehicleType: "traditional_jeepney", active: "active_or_inactive", oneWay: false, isActive: true });
+      setOutbound([]); setInbound([]); setSelectedReportId("");
+      await load();
+    } catch (e:any) { setError(e.message || "Failed to delete route."); }
+    finally { setSavingId(null); }
+  }
+
   async function saveCurrentRoute() {
     if (!props.authUserId) return;
-    if (!editing.code?.trim() || !editing.name?.trim()) { setError("Route code and name are required."); return; }
+    const code = (editing.code || "").trim();
+    const name = (editing.name || "").trim();
+    if (!code || !name) { setError("Route code and name are required."); return; }
+    if (outbound.length < 2) { setError("Add at least 2 outbound points before saving."); return; }
+    if (!editing.oneWay && inbound.length < 2) { setError("Add at least 2 inbound points, or mark the route as one-way loop."); return; }
     setSavingId("route"); setError(null); setStatus(null);
     try {
       const routeId = await saveRoute({
-        id: editing.id, code: editing.code!, name: editing.name!, area: (editing.area as any) || "Cebu City",
+        id: editing.id, code, name, area: (editing.area as any) || "Cebu City",
         vehicleType: (editing.vehicleType as any) || "traditional_jeepney", notes: editing.notes || "", sourceUrl: editing.sourceUrl || "",
         oneWay: !!editing.oneWay, isActive: editing.isActive !== false,
       }, props.authUserId);
-      const outSnap = outbound.length >= 2 ? await snapPathToRoads(outbound) : { snapped: outbound, status: "fallback_unsnapped" as const };
-      if (outbound.length >= 2) await saveRoutePath(routeId, "outbound", outbound, outSnap.snapped, outSnap.status);
-      if (!editing.oneWay && inbound.length >= 2) {
+      const outSnap = await snapPathToRoads(outbound);
+      await saveRoutePath(routeId, "outbound", outbound, outSnap.snapped, outSnap.status);
+      if (!editing.oneWay) {
         const inSnap = await snapPathToRoads(inbound);
         await saveRoutePath(routeId, "inbound", inbound, inSnap.snapped, inSnap.status);
       }
-      await supabase.from("admin_audit_logs").insert({ actor_user_id: props.authUserId, action: "save_route", entity: "routes", entity_id: routeId, details: { code: editing.code, outboundPoints: outbound.length, inboundPoints: inbound.length } });
-      setStatus(`Saved route ${editing.code}.`); setEditing((p)=>({ ...p, id: routeId })); await load();
+      await supabase.from("admin_audit_logs").insert({ actor_user_id: props.authUserId, action: "save_route", entity: "routes", entity_id: routeId, details: { code, outboundPoints: outbound.length, inboundPoints: inbound.length, oneWay: !!editing.oneWay } });
+      setStatus(`Saved route ${code}.`); setEditing((p)=>({ ...p, id: routeId, code, name })); await load();
     } catch (e:any) { setError(e.message || "Failed to save route."); }
     finally { setSavingId(null); }
   }
 
+  function allowedReportStatuses(type: CommunityReport["type"]): ReportStatus[] {
+    if (type === "route_suggestion" || type === "route_correction") return ["verified", "resolved", "dismissed", "hidden", "applied"];
+    return ["verified", "resolved", "dismissed", "hidden"];
+  }
+
   async function updateReportStatus(report: CommunityReport, next: ReportStatus) {
     if (!props.authUserId) return;
+    if (!allowedReportStatuses(report.type).includes(next)) { setError(`"${next}" is not allowed for ${report.type.replace("_", " ")} reports.`); return; }
     setSavingId(report.id); setError(null);
     const patch: any = { status: next, updated_at: new Date().toISOString() };
     if (next === "resolved" || next === "applied" || next === "dismissed") patch.resolved_at = new Date().toISOString();
@@ -107,7 +143,7 @@ export function AdminPage(props: { authUserId: string | null }) {
 
   const pts = activePoints();
   return (
-    <main className="page-shell" id="main-content">
+    <div className="page-shell">
       <div className="page-hero"><div><p className="eyebrow">Admin</p><h1>Admin dashboard</h1><p className="hero-sub">Manage fare settings, draw jeepney routes (inbound/outbound), and moderate community reports.</p></div></div>
       {error && <div className="inline-note error" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
       {status && <div className="inline-note" role="status" style={{ marginBottom: 12 }}>{status}</div>}
@@ -127,7 +163,7 @@ export function AdminPage(props: { authUserId: string | null }) {
               <label className="field-label">Code<input className="search-input" value={editing.code||""} onChange={e=>setEditing(p=>({...p,code:e.target.value}))} placeholder="04L" /></label>
               <label className="field-label">Name<input className="search-input" value={editing.name||""} onChange={e=>setEditing(p=>({...p,name:e.target.value}))} placeholder="Lahug to SM City Cebu" /></label>
               <label className="field-label">Area<select className="select" value={editing.area||"Cebu City"} onChange={e=>setEditing(p=>({...p,area:e.target.value as any}))}><option>Cebu City</option><option>Mandaue City</option><option>Mactan Island</option></select></label>
-              <label style={{display:"inline-flex", gap:8, alignItems:"center"}}><input type="checkbox" checked={!!editing.oneWay} onChange={e=>setEditing(p=>({...p,oneWay:e.target.checked}))} /> One-way loop (no inbound)</label>
+              <label style={{display:"inline-flex", gap:8, alignItems:"center"}}><input type="checkbox" checked={!!editing.oneWay} onChange={e=>{ const oneWay = e.target.checked; setEditing(p=>({...p,oneWay})); if (oneWay) setDir("outbound"); }} /> One-way loop (no inbound)</label>
               <label className="field-label">Notes<input className="search-input" value={editing.notes||""} onChange={e=>setEditing(p=>({...p,notes:e.target.value}))} /></label>
               <div style={{display:"flex", gap:8, flexWrap:"wrap"}}>
                 <button type="button" className={dir==="outbound"?"primary-btn":"ghost-btn"} onClick={()=>setDir("outbound")}>Outbound ({outbound.length})</button>
@@ -136,7 +172,15 @@ export function AdminPage(props: { authUserId: string | null }) {
                 <button type="button" className="ghost-btn" onClick={()=>setActivePoints([])}>Clear direction</button>
               </div>
               <div className="muted" style={{fontSize:12}}>Drawing: <strong>{dir}</strong>. Click map to add route points. First click sets A marker; subsequent clicks extend the line.</div>
-              <button type="button" className="primary-btn" onClick={()=>void saveCurrentRoute()} disabled={savingId==="route"}>{savingId==="route"?"Saving...":"Save route + snapped paths"}</button>
+              {(outbound.length < 2 || (!editing.oneWay && inbound.length < 2)) && (
+                <div className="muted" style={{fontSize:12}}>
+                  {outbound.length < 2 ? "Add at least 2 outbound points to save." : "Add at least 2 inbound points, or mark as one-way loop."}
+                </div>
+              )}
+              <div style={{display:"flex", gap:8, flexWrap:"wrap"}}>
+                <button type="button" className="primary-btn" onClick={()=>void saveCurrentRoute()} disabled={savingId==="route" || savingId==="route-delete" || outbound.length < 2 || (!editing.oneWay && inbound.length < 2)}>{savingId==="route"?"Saving...":"Save route + snapped paths"}</button>
+                {editing.id && <button type="button" className="ghost-btn" onClick={()=>void removeRoute()} disabled={savingId==="route" || savingId==="route-delete"} style={{color:"#b42318", borderColor:"#f2c8c4"}}>{savingId==="route-delete"?"Deleting...":"Delete route"}</button>}
+              </div>
             </div>
             <div>
               <CommuteMap
@@ -147,11 +191,20 @@ export function AdminPage(props: { authUserId: string | null }) {
                 extraLineColor="#c2410c"
                 pins={selectedReport ? [{lat:selectedReport.lat,lng:selectedReport.lng,color:"#c2410c",label:"!",title:"Reported location"}] : []}
                 activePick="origin"
+                mapTitle="Route path map"
+                mapHelpText={`Drawing ${dir}. Click the map to add route points in order. Drag the start/end marker to adjust. ${editing.oneWay ? "This route is one-way (no inbound path)." : "Switch direction to draw inbound/outbound separately."}`}
+                activePickLabel={`Drawing ${dir} path`}
+                originLabel="Route start"
+                destLabel="Route end"
+                mapAriaLabel="Interactive map. Click to add route path points."
+                showABControls={false}
+                showMyLocation={false}
+                clearLabel="Clear direction points"
                 onMapClick={(p)=>setActivePoints([...pts,p])}
                 onPick={(p)=>setActivePoints([...pts,p])}
                 onDragOrigin={(p)=>{ if(pts.length){ const n=[...pts]; n[0]=p; setActivePoints(n);} }}
                 onDragDest={(p)=>{ if(pts.length){ const n=[...pts]; n[n.length-1]=p; setActivePoints(n);} }}
-                onUseMyLocation={()=>{ navigator.geolocation?.getCurrentPosition(pos=>setActivePoints([...pts,{lat:pos.coords.latitude,lng:pos.coords.longitude}])); }}
+                onUseMyLocation={()=>{}}
                 onClear={()=>setActivePoints([])}
                 onSwap={()=>{}}
                 locating={false}
@@ -176,8 +229,8 @@ export function AdminPage(props: { authUserId: string | null }) {
                   <div className="muted" style={{fontSize:12, marginTop:4}}>{r.locationLabel || r.area} {r.routeId ? `• route ${r.routeId.slice(0,8)}` : ""} {r.direction && r.direction!=="unknown" ? `• ${r.direction}` : ""}</div>
                   <p style={{margin:"8px 0 0", lineHeight:1.7}}>{r.description}</p>
                   <div style={{display:"flex", gap:8, flexWrap:"wrap", marginTop:10}}>
-                    {(["verified","resolved","dismissed","hidden","applied"] as ReportStatus[]).map(s => <button key={s} type="button" className="ghost-btn" disabled={savingId===r.id} onClick={()=>void updateReportStatus(r,s)}>{s}</button>)}
-                    {r.routeId && <button type="button" className="primary-btn" onClick={()=>{ const route=routes.find(x=>x.id===r.routeId); if(route) { void editRoute(route); setTab("routes"); } }}>Open route editor</button>}
+                    {allowedReportStatuses(r.type).map(s => <button key={s} type="button" className="ghost-btn" disabled={savingId===r.id} onClick={()=>void updateReportStatus(r,s)}>{s}</button>)}
+                    {(r.type === "route_suggestion" || r.type === "route_correction") && r.routeId && <button type="button" className="primary-btn" onClick={()=>{ const route=routes.find(x=>x.id===r.routeId); if(route) { void editRoute(route); setTab("routes"); } }}>Open route editor</button>}
                   </div>
                 </article>
               ))}
@@ -218,7 +271,7 @@ export function AdminPage(props: { authUserId: string | null }) {
           )}
         </section>
       )}
-    </main>
+    </div>
   );
 }
 

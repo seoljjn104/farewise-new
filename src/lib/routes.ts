@@ -14,6 +14,7 @@ export type TransitRoute = {
   notes: string;
   sourceUrl: string;
   active: "active_or_inactive" | "unknown";
+  oneWay?: boolean;
 };
 
 export const ROUTE_SOURCES = {
