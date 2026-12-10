@@ -10,7 +10,7 @@ import { FareBanner } from "../components/FareBanner";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { BottomSheet } from "../components/BottomSheet";
 import { ALL_ROUTES, type TransitRoute, suggestRoutes } from "../lib/routes";
-import { loadRoutes } from "../lib/routesRepo";
+import { loadRoutes, loadRoutePaths } from "../lib/routesRepo";
 import { loadRouteAlerts } from "../lib/communityRepo";
 import { REPORT_TYPE_LABELS, reportSeverity, timeAgo, anonymousLabel, type CommunityReport } from "../lib/community";
 import { passengerLabel } from "../lib/passenger";
@@ -59,6 +59,27 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
   const [routeAlerts, setRouteAlerts] = useState<CommunityReport[]>([]);
   useEffect(() => { void loadRoutes().then(setRoutes); }, []);
   const suggestions = useMemo(() => (origin && dest ? suggestRoutes(routes, origin.label, dest.label, 3) : []), [origin, dest, routes]);
+
+  useEffect(() => {
+    if (!selectedRoute) { setRoutePathOutbound([]); setRoutePathInbound([]); setRoutePathDir("outbound"); return; }
+    let cancelled = false;
+    void (async () => {
+      const paths = await loadRoutePaths(selectedRoute.id);
+      if (cancelled) return;
+      const toGeomPts = (geom: any) => Array.isArray(geom?.coordinates) ? geom.coordinates.map((c: any) => ({ lat: Number(c[1]), lng: Number(c[0]) })).filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng)) : [];
+      const toDrawPts = (row: any) => {
+        const d = Array.isArray(row?.draw_points) ? row.draw_points.map((p: any) => ({ lat: Number(p.lat), lng: Number(p.lng) })).filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng)) : [];
+        return d.length >= 2 ? d : toGeomPts(row?.snapped_geometry);
+      };
+      const out = toDrawPts(paths.find((p) => p.direction === "outbound"));
+      const inbound = toDrawPts(paths.find((p) => p.direction === "inbound"));
+      setRoutePathOutbound(out);
+      setRoutePathInbound(inbound);
+      setRoutePathDir(out.length >= 2 ? "outbound" : inbound.length >= 2 ? "inbound" : "outbound");
+      if (out.length >= 2 || inbound.length >= 2) setRoutePathFitKey((k) => k + 1);
+    })();
+    return () => { cancelled = true; };
+  }, [selectedRoute?.id]);
   const [distanceKm, setDistanceKm] = useState(0);
   const [vehicleType, setVehicleType] = useState<VehicleType>("traditional_jeepney");
   const [rideOnStop, setRideOnStop] = useState("");
@@ -73,6 +94,10 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
   const [distanceMode, setDistanceMode] = useState<"route" | "road" | "manual">("road");
 
   const [selectedRoute, setSelectedRoute] = useState<TransitRoute | null>(null);
+  const [routePathDir, setRoutePathDir] = useState<"outbound" | "inbound">("outbound");
+  const [routePathOutbound, setRoutePathOutbound] = useState<LatLng[]>([]);
+  const [routePathInbound, setRoutePathInbound] = useState<LatLng[]>([]);
+  const [routePathFitKey, setRoutePathFitKey] = useState(0);
   const [desktopPanelOpen, setDesktopPanelOpen] = useState(false);
   const [sheetSnap, setSheetSnap] = useState<"collapsed" | "half" | "expanded" | "free">("collapsed");
 
@@ -268,6 +293,10 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
     setDropOffStop(stop);
     if (selectedRoute && rideOnStop && stop) void autoFillFromStops(rideOnStop, stop);
   }
+
+  const activeRoutePath = routePathDir === "inbound" ? routePathInbound : routePathOutbound;
+  const hasRoutePath = routePathOutbound.length >= 2 || routePathInbound.length >= 2;
+  const hasBothRoutePaths = routePathOutbound.length >= 2 && routePathInbound.length >= 2;
 
   return (
     <div className="fare-check">
@@ -472,9 +501,30 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
               onClear={clearAll}
               locating={locating}
               loadingRoute={loadingRoute}
+              extraLine={hasRoutePath ? activeRoutePath : []}
+              extraLineColor={routePathDir === "inbound" ? "#2563eb" : "#0f766e"}
+              fitKey={routePathFitKey}
               pins={routeAlerts.filter(r=>Number.isFinite(r.lat)&&Number.isFinite(r.lng)).slice(0,8).map(r=>({lat:r.lat,lng:r.lng,color:r.type==="flood"?"#1d4ed8":r.type==="congestion"?"#b45309":"#7c3aed",label:"!",title:REPORT_TYPE_LABELS[r.type]}))}
             />
           </ErrorBoundary>
+          {selectedRoute && (
+            <div className="map-pick-chooser" role="status" aria-label="Jeepney route path">
+              <div className="map-pick-chooser-title">Jeepney route on map</div>
+              <div className="map-pick-chooser-place">
+                <strong>{selectedRoute.code}</strong> — {selectedRoute.name}
+                {hasRoutePath ? <span className="muted"> · Showing {routePathDir} path</span> : <span className="muted"> · No saved route line yet</span>}
+              </div>
+              {hasBothRoutePaths && (
+                <div className="map-pick-chooser-actions">
+                  <button type="button" className={routePathDir === "outbound" ? "primary-btn" : "ghost-btn"} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }}>Outbound</button>
+                  <button type="button" className={routePathDir === "inbound" ? "primary-btn" : "ghost-btn"} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }}>Inbound</button>
+                </div>
+              )}
+              {!hasBothRoutePaths && hasRoutePath && (
+                <div className="muted" style={{ fontSize: 12 }}>{routePathOutbound.length >= 2 ? "Outbound path shown." : "Inbound path shown."}{selectedRoute.oneWay ? " (One-way route)" : ""}</div>
+              )}
+            </div>
+          )}
           {pendingPoint && (
             <div className="map-pick-chooser" role="dialog" aria-label="Choose map point action">
               <div className="map-pick-chooser-title">Use this location as</div>

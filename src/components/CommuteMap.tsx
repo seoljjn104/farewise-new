@@ -270,7 +270,7 @@ export function CommuteMap(props: Props) {
     if (props.fitMode === "fitKeyOnly") return;
     const map = mapRef.current;
     if (!map) return;
-    const points = [props.origin, props.dest].filter(Boolean) as LatLng[];
+    const points = [props.origin, props.dest, ...((!props.origin && !props.dest) ? (props.extraLine ?? []) : [])].filter(Boolean) as LatLng[];
     if (points.length === 0) return;
     if (points.length === 1) {
       // Don't fight the user while drawing/placing; only nudge if far away.
@@ -282,7 +282,7 @@ export function CommuteMap(props: Props) {
     const bounds = new mapboxgl.LngLatBounds();
     for (const p of points) bounds.extend([p.lng, p.lat]);
     map.fitBounds(bounds, { padding: 60, duration: 200 });
-  }, [props.fitMode, props.origin?.lat, props.origin?.lng, props.dest?.lat, props.dest?.lng]);
+  }, [props.fitMode, props.origin?.lat, props.origin?.lng, props.dest?.lat, props.dest?.lng, props.extraLine?.length]);
 
   const defaultHelp = props.origin && props.dest
     ? "Route ready. Drag pins to adjust, or use the search fields in Trip details."
