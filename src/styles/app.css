@@ -3390,3 +3390,25 @@ button.auth-backdrop {
 [data-theme="dark"] .route-dir-ab { color: #8fa5a2; }
 [data-theme="dark"] .route-dir-toggle-btn.active .route-dir-ab { color: #8fd3ca; }
 @media (max-width: 640px) { .route-dir-toggle { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } .route-dir-toggle-btn { justify-content: center; width: 100%; } }
+/* Route direction overlay on map */
+.workspace-map { position: relative; }
+.map-route-dir-overlay {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 5;
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.92);
+  border: 1px solid rgba(26,35,33,0.10);
+  box-shadow: 0 8px 20px rgba(15,23,42,0.10);
+  backdrop-filter: blur(8px);
+}
+.map-route-dir-overlay .route-dir-toggle-btn { min-height: 36px; padding: 8px 12px; font-size: 12px; box-shadow: none; }
+[data-theme="dark"] .map-route-dir-overlay { background: rgba(22,35,34,0.94); border-color: #2a3f3d; box-shadow: 0 8px 20px rgba(0,0,0,0.28); }
+@media (max-width: 640px) {
+  .map-route-dir-overlay { top: 10px; left: 10px; right: 10px; display: grid; grid-template-columns: 1fr 1fr; border-radius: 14px; }
+  .map-route-dir-overlay .route-dir-toggle-btn { width: 100%; justify-content: center; }
+}

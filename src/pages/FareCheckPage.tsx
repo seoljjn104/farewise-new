@@ -516,36 +516,16 @@ export function FareCheckPage({ user, authUserId, tariffs, onLogTrip, onSignIn, 
               ]}
             />
           </ErrorBoundary>
-          {selectedRoute && (
-            <div className="map-pick-chooser route-path-card" role="status" aria-label="Jeepney route path">
-              <div className="route-path-card-head">
-                <div>
-                  <div className="map-pick-chooser-title">Jeepney route on map</div>
-                  <div className="map-pick-chooser-place">
-                    <span className="route-path-swatch" style={{ background: routePathDir === "inbound" ? "#2563eb" : "#0f766e" }} aria-hidden="true" />
-                    <strong>{selectedRoute.code}</strong> <span className="muted">— {selectedRoute.name}</span>
-                  </div>
-                </div>
-                <div className="route-path-card-meta muted" style={{ fontSize: 12 }}>
-                  {hasRoutePath ? `Showing ${routePathDir} path (A → B)` : "No saved route line yet"}
-                </div>
-              </div>
-              {hasBothRoutePaths ? (
-                <div className="route-dir-toggle" role="group" aria-label="Route direction">
-                  <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "outbound" ? " active" : "")} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "outbound"}>
-                    <span className="route-dir-dot outbound" aria-hidden="true" />
-                    Outbound <span className="route-dir-ab">A→B</span>
-                  </button>
-                  <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "inbound" ? " active" : "")} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "inbound"}>
-                    <span className="route-dir-dot inbound" aria-hidden="true" />
-                    Inbound <span className="route-dir-ab">A→B</span>
-                  </button>
-                </div>
-              ) : hasRoutePath ? (
-                <div className="muted" style={{ fontSize: 12 }}>{routePathOutbound.length >= 2 ? "Outbound path shown." : "Inbound path shown."}{selectedRoute.oneWay ? " (One-way route)" : ""}</div>
-              ) : (
-                <div className="muted" style={{ fontSize: 12 }}>An admin can draw this route in Admin → Route Editor.</div>
-              )}
+          {selectedRoute && hasBothRoutePaths && (
+            <div className="map-route-dir-overlay" role="group" aria-label="Route direction">
+              <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "outbound" ? " active" : "")} onClick={() => { setRoutePathDir("outbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "outbound"}>
+                <span className="route-dir-dot outbound" aria-hidden="true" />
+                Outbound
+              </button>
+              <button type="button" className={"route-dir-toggle-btn" + (routePathDir === "inbound" ? " active" : "")} onClick={() => { setRoutePathDir("inbound"); setRoutePathFitKey((k) => k + 1); }} aria-pressed={routePathDir === "inbound"}>
+                <span className="route-dir-dot inbound" aria-hidden="true" />
+                Inbound
+              </button>
             </div>
           )}
           {pendingPoint && (
