@@ -145,9 +145,11 @@ export function CommunityPage(props: { user: User | null; onSignIn: () => void }
                 <select className="select" value={area} onChange={(e)=>setArea(e.target.value)}>
                   <option>Cebu City</option><option>Mandaue City</option><option>Mactan Island</option><option>Consolacion</option><option>Talisay</option>
                 </select>
+                <span className="field-help">Choose the city/municipality for this report.</span>
               </label>
               <label className="field-label">Location label <span className="field-optional">(optional)</span>
                 <input className="search-input" value={locationLabel} onChange={(e)=>setLocationLabel(e.target.value)} placeholder="e.g. Banilad flyover, near USC-TC" />
+                <span className="field-help">Landmark or street corner so others can recognize the spot.</span>
               </label>
               {isRouteReport && (
                 <>
@@ -156,17 +158,19 @@ export function CommunityPage(props: { user: User | null; onSignIn: () => void }
                       <option value="">Select route</option>
                       {routes.map(r => <option key={r.id} value={r.id}>{r.code} - {r.name}</option>)}
                     </select>
+                    <span className="field-help">Pick the jeepney route if this suggestion/correction is route-specific.</span>
                   </label>
                   <label className="field-label">Direction
                     <select className="select" value={direction} onChange={(e)=>setDirection(e.target.value as any)}>
                       <option value="unknown">Unknown / not sure</option><option value="outbound">Outbound</option><option value="inbound">Inbound</option>
                     </select>
+                    <span className="field-help">Use “Unknown” if you’re not sure.</span>
                   </label>
                 </>
               )}
               <label className="field-label community-field-span-2">Description <span className="field-required">*</span>
-                <textarea className="search-input" value={description} onChange={(e)=>setDescription(e.target.value)} rows={3} maxLength={280} placeholder={isRouteReport ? "What is wrong, and what should the correct route/path be?" : "What happened? Add a landmark or short detail."} />
-                <span className="field-help">{description.trim().length}/280</span>
+                <textarea className="search-input" value={description} onChange={(e)=>setDescription(e.target.value)} rows={3} maxLength={280} placeholder={isRouteReport ? "What is wrong, and what should the correct route/path be?" : "What happened? Add a landmark, lane, or short detail commuters should know."} />
+                <span className="field-help">Be specific and factual. {description.trim().length}/280</span>
               </label>
             </div>
 
